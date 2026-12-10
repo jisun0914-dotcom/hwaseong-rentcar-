@@ -402,7 +402,7 @@
       </div>
 
       <div class="sheet-wrap">
-        <div class="sheet" id="claimSheet">
+        <div class="sheet claim-sheet" id="claimSheet">
           <div class="doc-title sm">차량 대여요금 보험청구서</div>
           <div class="addr-line">경기도 화성시 향남읍 발안리152-12 . Tel:(031) 352-9989. &nbsp; Fax:(031) 352-1874.</div>
           <div class="mail-line">
@@ -507,7 +507,15 @@
 
           <div class="tax-wrap">
             <div class="tax-agency">(공급받는자보관용)</div>
-            <div class="doc-title sm" style="margin-bottom:6px;">세 금 계 산 서</div>
+            <table class="tax-book">
+              <tr>
+                <td rowspan="2" class="doc-title sm tb-title">세 금 계 산 서</td>
+                <td class="tb-k">책 번 호</td><td class="tb-v">권 &nbsp;&nbsp; 호</td>
+              </tr>
+              <tr>
+                <td class="tb-k">일련번호</td><td class="tb-v">－</td>
+              </tr>
+            </table>
 
             <table class="tax-tbl tax-head">
               <colgroup>
@@ -596,7 +604,7 @@
                   <th>영수·청구</th>
                 </tr>
                 <tr>
-                  <td colspan="9" class="tax-foot">위 금액을 청구합니다. &nbsp;·&nbsp; 입금계좌 : (우리) 1005-001-293219 &nbsp; 예금주 : ㈜화성렌트카 화성본점</td>
+                  <td colspan="9" class="tax-foot">위 금액을 청구함 &nbsp;·&nbsp; 입금계좌 : (우리) 1005-001-293219 &nbsp; 예금주 : ㈜화성렌트카 화성본점</td>
                 </tr>
               </tbody>
             </table>
@@ -666,7 +674,7 @@
 <!-- 롯데렌터카 양식 -->
       <div class="sheet sheet-alt" id="lotteSheet">
         <div class="lt-head">
-          <div class="lt-serial">
+          <div class="lt-serial lt-serial-box">
             <span class="lt-serial-k">Serial Number |</span>
             <input class="inp" data-key="serial" placeholder="LTR 000000" style="width:96px;background:#fff;border-bottom:1px solid #999;text-align:center" />
           </div>
@@ -928,14 +936,14 @@
               <td><input class="inp" data-key="cdw_fee" /></td>
               <td><input class="inp" data-key="equip" /></td>
             </tr>
-            <tr class="sk-lab"><th>제2운전자(공동임차인)</th><th>생년월일</th><th>총결제금액</th><th>선결제금액</th></tr>
+            <tr class="sk-lab sk-accent"><th>제2운전자(공동임차인)</th><th>생년월일</th><th>총결제금액</th><th>선결제금액</th></tr>
             <tr>
               <td><input class="inp" data-key="d2_name" /></td>
               <td><input class="inp" data-key="d2_birth" /></td>
               <td><input class="inp won" data-key="total_fee" style="text-align:right" /></td>
               <td><input class="inp won" data-key="prepaid" style="text-align:right" /></td>
             </tr>
-            <tr class="sk-lab"><th>주소</th><th>전화번호</th><th>부가세액</th><th>편도대여</th></tr>
+            <tr class="sk-lab sk-accent2"><th>주소</th><th>전화번호</th><th>부가세액</th><th>편도대여</th></tr>
             <tr>
               <td><input class="inp" data-key="d2_addr" /></td>
               <td><input class="inp" data-key="d2_phone" /></td>
@@ -986,7 +994,7 @@
               <div class="sk-line"><b>Navigation</b><input class="inp" data-key="nav_state" /></div>
               <div class="sk-line"><b>GPS</b><input class="inp" data-key="gps_state" /></div>
               <div class="sk-fuel-sign">
-                <div>유류물 확인 <b>signature</b></div>
+                <div class="sk-bar">유류물 확인 <b>signature</b></div>
                 <div class="sig-slot" data-sig="state" role="button" tabindex="0"><img class="sig-img" alt="" /><span class="sig-empty no-print">서명</span></div>
               </div>
             </div>
@@ -997,7 +1005,7 @@
             <p>※ 블랙박스의 영상은 고객사고(증거수집)용으로 사용되고 있으며, 사고 발생시 고객사고처리 관련자나 관련기관에 제공됩니다. 위의 내용을 확인하였으며, 블랙박스 영상 제공에 동의합니다.<br /><b>임차인서명</b> <span class="sig-slot sig-inline" data-sig="renter" role="button" tabindex="0"><img class="sig-img" alt="" /><span class="sig-empty no-print">서명</span></span></p>
             <p>※ 차량 내 전원이용품(비디 등) 대여중, 파손(나열 포함) 및 분실은 고객 실비 부담이며, 주행 중 조작으로 인한 사고 발생시 임차인 및 회사의 책임이 없음을 동의합니다.<br /><b>임차인서명</b> <span class="sig-slot sig-inline" data-sig="renter" role="button" tabindex="0"><img class="sig-img" alt="" /><span class="sig-empty no-print">서명</span></span></p>
             <p>※ 유류는 최초 대여시와 동일한 양으로 반납하셔야 하며 부족시에는 사용하신 유류량 만큼 추가부담됩니다.</p>
-            <div class="sk-state-sign"><b>※ 차량상태 및 유류량 확인</b><span class="sig-slot sig-wide" data-sig="state" role="button" tabindex="0"><img class="sig-img" alt="" /><span class="sig-empty no-print">signature</span></span></div>
+            <div class="sk-state-sign sk-bar"><b>※ 차량상태 및 유류량 확인</b><span class="sig-slot sig-wide" data-sig="state" role="button" tabindex="0"><img class="sig-img" alt="" /><span class="sig-empty no-print">signature</span></span></div>
           </div>
         </div>
 
@@ -1010,7 +1018,7 @@
               <tr><th>사고시 부담액</th><td>없음</td><td>30만원</td><td>수리비 전액</td></tr>
               <tr><th>휴차료</th><td colspan="3" style="text-align:center">수리기간 대여요금의 50%</td></tr>
               <tr><th>요금</th><td><input class="inp" data-key="cdw_full_fee" style="text-align:center" /></td><td><input class="inp" data-key="cdw_normal_fee" style="text-align:center" /></td><td>—</td></tr>
-              <tr><th>확인</th>
+              <tr class="sk-accent"><th>확인</th>
                 <td><div class="sig-slot" data-sig="cdw1" role="button" tabindex="0"><img class="sig-img" alt="" /><span class="sig-empty no-print">signature (인)</span></div></td>
                 <td><div class="sig-slot" data-sig="cdw2" role="button" tabindex="0"><img class="sig-img" alt="" /><span class="sig-empty no-print">signature (인)</span></div></td>
                 <td><div class="sig-slot" data-sig="cdw3" role="button" tabindex="0"><img class="sig-img" alt="" /><span class="sig-empty no-print">signature (인)</span></div></td>
@@ -1044,10 +1052,10 @@
 
         <div class="sk-bottom">
           <div class="sk-sign-row">
-            <span>임차인서명</span>
+            <span class="sk-bar sk-bar-sm">임차인서명</span>
             <div class="sig-slot" data-sig="renter" role="button" tabindex="0"><img class="sig-img" alt="" /><span class="sig-empty no-print">서명</span></div>
-            <span>OUT / IN</span>
-            <span>공동임차인서명</span>
+            <span class="sk-bar sk-bar-sm">OUT / IN</span>
+            <span class="sk-bar sk-bar-sm">공동임차인서명</span>
             <div class="sig-slot" data-sig="driver2" role="button" tabindex="0"><img class="sig-img" alt="" /><span class="sig-empty no-print">서명</span></div>
             <span>OUT / IN</span>
           </div>
