@@ -1243,6 +1243,9 @@
 
   function renderTodo() {
     var staff = S.staff;
+    var meName = myName();
+    var hint = $('#todoHint');
+    if (hint) hint.textContent = meName ? (meName + ' 님으로 체크하고 있습니다') : '직원을 선택하면 누가 체크했는지 기록됩니다';
     $('#todoLegend').innerHTML = staff.map(function (s) {
       return '<span class="legend-chip"><b>' + esc(s.name) + '</b> ' + esc(s.role) + '</span>';
     }).join('') || '<span class="hint">관리자에서 직원을 추가하면 직원별 체크 칸이 생깁니다.</span>';
@@ -1395,7 +1398,14 @@
     });
   }
 
+  function isAdminUser() {
+    var m = me();
+    if (!m) return true;           // 아직 사용자 선택 전에는 관리자 화면을 열어 설정할 수 있게
+    return !!m.is_admin || m.role === '대표님' || m.role === '팀장';
+  }
+
   function openAdmin() {
+    var admin = isAdminUser();
     var m = openModal({
       title: '관리자 · 직원 관리',
       className: 'center admin-modal',
@@ -1403,7 +1413,7 @@
         '<div class="admin-sec">' +
         '<div class="admin-title">직원 목록 <span class="hint">To Do 체크표에 이 이름이 열로 표시됩니다</span></div>' +
         '<div id="staffList" class="staff-list"><div class="hint">불러오는 중…</div></div>' +
-        '<div class="staff-add">' +
+        (admin ? ('<div class="staff-add">' +
         '<input class="ui-input" id="staffName" placeholder="직원 이름" />' +
         '<select class="ui-select" id="staffRole">' +
         '<option value="대표님">대표님</option><option value="팀장">팀장</option>' +
@@ -1411,7 +1421,8 @@
         '<button type="button" class="btn accent sm" data-act="addStaff">＋ 추가</button>' +
         '</div>' +
         '<div class="admin-invite"><button type="button" class="btn sm" data-act="invite">🔗 초대 링크 만들기</button>' +
-        '<span id="inviteOut" class="invite-out"></span></div>' +
+        '<span id="inviteOut" class="invite-out"></span></div>')
+        : '<p class="admin-note">직원 추가·이름 변경·삭제는 관리자만 할 수 있습니다. 관리자에게 요청해 주세요.</p>') +
         '<p class="admin-note">직원은 초대 링크로 들어와 자기 이름으로 체크할 수 있습니다. 삭제하면 즉시 접근이 막히고 To Do 체크에서도 빠집니다.</p>' +
         '<p class="admin-note">현재 저장 위치: ' + (HR_DB && HR_DB.enabled ? 'Supabase (모든 직원 공유)' : '이 기기(localStorage)') + '</p>' +
         '</div>',
@@ -1425,8 +1436,8 @@
           '<span class="badge ins">' + esc(s.role) + '</span>' +
           (s.invite_code ? '<span class="staff-code">' + esc(s.invite_code) + '</span>' +
             '<button type="button" class="btn sm" data-copy="' + esc(location.origin + location.pathname + '?invite=' + s.invite_code) + '">🔗 초대 링크</button>' : '') +
-          '<button type="button" class="btn sm" data-edit="' + esc(s.id) + '">✏️ 이름 변경</button>' +
-          '<button type="button" class="btn sm danger" data-remove="' + esc(s.id) + '" data-name="' + esc(s.name) + '">삭제</button></div>';
+          (isAdminUser() ? ('<button type="button" class="btn sm" data-edit="' + esc(s.id) + '">✏️ 이름 변경</button>' +
+          '<button type="button" class="btn sm danger" data-remove="' + esc(s.id) + '" data-name="' + esc(s.name) + '">삭제</button>') : '') + '</div>';
       }).join('') || '<div class="hint">직원이 없습니다.</div>';
     }
 
@@ -1445,7 +1456,8 @@
     }
     loadStaff();
 
-    $('[data-act="addStaff"]', m.el).addEventListener('click', function () {
+    var addBtn = $('[data-act="addStaff"]', m.el);
+    if (addBtn) addBtn.addEventListener('click', function () {
       var name = ($('#staffName', m.el).value || '').trim();
       var role = $('#staffRole', m.el).value;
       if (!name) { toast('직원 이름을 입력해 주세요'); return; }
@@ -1471,7 +1483,8 @@
       }
     });
 
-    $('[data-act="invite"]', m.el).addEventListener('click', function () {
+    var invBtn = $('[data-act="invite"]', m.el);
+    if (invBtn) invBtn.addEventListener('click', function () {
       var base = location.origin + location.pathname;
       var rows = S.staff.filter(function (s) { return s.invite_code; });
       if (!rows.length) { toast('먼저 직원을 추가해 주세요'); return; }
