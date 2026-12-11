@@ -117,6 +117,17 @@
   function sigId(key, role) { return conf(key).sigKey + ':' + role; }
 
   /* ---------------- 탭 ---------------- */
+  function fitSheets() {
+    $$('.sheet').forEach(function (s) {
+      if (s.classList.contains('capture')) { s.style.zoom = ''; return; }
+      var wrap = s.parentElement;
+      if (!wrap) return;
+      var w = wrap.clientWidth;
+      if (w > 0 && w < 794) s.style.zoom = (w / 794).toFixed(4);
+      else s.style.zoom = '';
+    });
+  }
+
   function setTab(name, push) {
     S.tab = name;
     $$('.panel').forEach(function (p) { p.classList.toggle('active', p.id === 'panel-' + name); });
@@ -129,6 +140,7 @@
     }
     if (name === 'vehicles') renderVehicles();
     if (name === 'todo') renderTodo();
+    fitSheets();
     if (push !== false) {
       var h = '#' + name + (name === 'hwaseong' && S.subview !== 'contract' ? '/' + S.subview : '');
       if (location.hash !== h) { try { history.replaceState(null, '', h); } catch (e) { location.hash = h; } }
@@ -141,6 +153,7 @@
     $$('.subview').forEach(function (v) { v.classList.toggle('active', v.id === 'view-' + view); });
     $$('#hwSubTabs button').forEach(function (b) { b.classList.toggle('on', b.dataset.view === view); });
     if (view === 'list') renderAll();
+    fitSheets();
     if (location.hash.indexOf('#hwaseong') === 0 && S.tab === 'hwaseong') {
       try { history.replaceState(null, '', '#hwaseong/' + view); } catch (e) { }
     }
@@ -2251,6 +2264,8 @@
       setTab(parts[0], false);
       if (parts[0] === 'hwaseong' && ['contract', 'claim', 'list'].indexOf(parts[1]) >= 0) setSubView(parts[1]);
     }
+    fitSheets();
+    window.addEventListener('resize', fitSheets);
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);

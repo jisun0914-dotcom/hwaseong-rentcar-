@@ -356,8 +356,8 @@ tr.row-money td { font-weight: 600; }
 
 @media screen and (max-width: 820px) {
   .wrap { padding: 10px 10px 0; }
-  .sheet-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; width: 100%; border-radius: 10px; }
-  .sheet { width: 760px; min-width: 760px; padding: 16px 18px; }
+  .sheet-wrap { display: block; width: 100%; overflow: hidden; padding-bottom: 24px; border-radius: 10px; }
+  .sheet { width: 794px; min-width: 794px; max-width: none; padding: 18px 20px; }
   .toolbar { padding: 8px 10px; gap: 7px; }
   .toolbar .btn { padding: 7px 9px; font-size: 12px; }
   .toolbar-row.actions { gap: 5px; }
@@ -368,6 +368,7 @@ tr.row-money td { font-weight: 600; }
 
 /* 캡처(이미지/PDF/팩스) 시에는 항상 A4 넓은 레이아웃 */
 .sheet.capture {
+  zoom: 1 !important;
   width: 794px !important; max-width: none !important; padding: 18px 20px !important;
   font-size: 10.5px !important; border: none !important; box-shadow: none !important;
 }
