@@ -2396,8 +2396,70 @@
     loadIdx(curIdx);
   }
 
+  function openQuickFill(company) {
+    var sheet = sheetOf(company);
+    if (!sheet) return;
+    var val = function (k) {
+      var el = $('[data-key="' + k + '"]', sheet);
+      return el ? (el.value || '') : '';
+    };
+    var idKey = company === 'hwaseong' ? 'r_rrn' : 'r_bizno';
+    var m = openModal({
+      title: conf(company).short + ' · 빠른 고객정보 입력',
+      className: 'center',
+      bodyHTML:
+        '<div class="field-grid">' +
+          '<div class="field"><label>고객명</label><input id="qf_name" value="' + esc(val('r_name')) + '" placeholder="홍길동" /></div>' +
+          '<div class="field"><label>연락처</label><input id="qf_phone" type="tel" value="' + esc(val('r_phone')) + '" placeholder="010-0000-0000" /></div>' +
+          '<div class="field"><label>' + (company === 'hwaseong' ? '주민번호' : '생년월일 / 사업자번호') + '</label><input id="qf_id" value="' + esc(val(idKey)) + '" placeholder="000000-0" /></div>' +
+          '<div class="field"><label>운전면허번호</label><input id="qf_lic" value="' + esc(val('r_lic')) + '" /></div>' +
+          '<div class="field wide"><label>주소</label><input id="qf_addr" value="' + esc(val('r_addr')) + '" /></div>' +
+          '<div class="field"><label>출발 날짜</label><input id="qf_od" type="date" value="' + esc(val('out_date')) + '" /></div>' +
+          '<div class="field"><label>출발 시간</label><input id="qf_ot" type="time" value="' + esc(val('out_time')) + '" /></div>' +
+          '<div class="field"><label>반납 날짜</label><input id="qf_id2" type="date" value="' + esc(val('in_date')) + '" /></div>' +
+          '<div class="field"><label>반납 시간</label><input id="qf_it" type="time" value="' + esc(val('in_time')) + '" /></div>' +
+          '<div class="field"><label>보험사</label><input id="qf_ins" value="' + esc(val('ins_company')) + '" placeholder="삼성화재 등" /></div>' +
+          '<div class="field"><label>보상담당자</label><input id="qf_staff" value="' + esc(val('ins_staff')) + '" /></div>' +
+        '</div>',
+      footerHTML:
+        '<span class="spacer"></span>' +
+        '<button type="button" class="btn" data-act="cancel">취소</button>' +
+        '<button type="button" class="btn primary" data-act="apply">서식에 채우기</button>'
+    });
+    $('[data-act="cancel"]', m.el).addEventListener('click', m.close);
+    $('[data-act="apply"]', m.el).addEventListener('click', function () {
+      var map = {
+        r_name: $('#qf_name', m.el).value,
+        r_phone: $('#qf_phone', m.el).value,
+        r_lic: $('#qf_lic', m.el).value,
+        r_addr: $('#qf_addr', m.el).value,
+        out_date: $('#qf_od', m.el).value,
+        out_time: $('#qf_ot', m.el).value,
+        in_date: $('#qf_id2', m.el).value,
+        in_time: $('#qf_it', m.el).value,
+        ins_company: $('#qf_ins', m.el).value,
+        ins_staff: $('#qf_staff', m.el).value
+      };
+      map[idKey] = $('#qf_id', m.el).value;
+      Object.keys(map).forEach(function (k) {
+        var el = $('[data-key="' + k + '"]', sheet);
+        if (!el) return;
+        el.value = map[k];
+        el.dispatchEvent(new Event('input', { bubbles: true }));
+        el.dispatchEvent(new Event('change', { bubbles: true }));
+      });
+      m.close();
+      toast('계약서에 입력 내용을 채웠습니다');
+    });
+  }
+
   function boot() {
     document.addEventListener('click', function (e) {
+      var qfBtn = e.target.closest('[data-quick-fill]');
+      if (qfBtn) {
+        openQuickFill(qfBtn.dataset.quickFill);
+        return;
+      }
       var dateInp = e.target.closest('input[type="date"]');
       if (dateInp) {
         e.preventDefault();
