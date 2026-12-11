@@ -123,7 +123,8 @@
       var wrap = s.parentElement;
       if (!wrap) return;
       var w = wrap.clientWidth;
-      if (w > 0 && w < 794) s.style.zoom = (w / 794).toFixed(4);
+      var sw = s.offsetWidth || 794;
+      if (w > 0 && w < sw) s.style.zoom = (w / sw).toFixed(4);
       else s.style.zoom = '';
     });
   }
@@ -2303,13 +2304,115 @@
     draw();
   }
 
+  /* ---------------- 모바일 큰 글씨 칸 입력 팝업 ---------------- */
+  function guessFieldLabel(inp) {
+    if (inp.getAttribute('aria-label')) return inp.getAttribute('aria-label');
+    if (inp.placeholder) return inp.placeholder;
+    var td = inp.closest('td');
+    if (td) {
+      var prev = td.previousElementSibling;
+      if (prev && (prev.tagName === 'TH' || prev.classList.contains('lbl') || prev.classList.contains('lbl2'))) {
+        var txt = (prev.textContent || '').replace(/\s+/g, ' ').trim();
+        if (txt) return txt;
+      }
+      var tr = td.closest('tr');
+      if (tr && tr.previousElementSibling && tr.previousElementSibling.classList.contains('sk-lab')) {
+        var idx = Array.prototype.indexOf.call(tr.children, td);
+        var th = tr.previousElementSibling.children[idx];
+        if (th) {
+          var t2 = (th.textContent || '').replace(/\s+/g, ' ').trim();
+          if (t2) return t2;
+        }
+      }
+    }
+    var line = inp.closest('.sk-line');
+    if (line) {
+      var b = line.querySelector('b');
+      if (b) return (b.textContent || '').trim();
+    }
+    return '내용 입력';
+  }
+
+  function openBigFieldEditor(inp) {
+    var sheet = inp.closest('.sheet');
+    var all = sheet ? $$('input.inp, input.inp-inline', sheet).filter(function (el) {
+      return el.type !== 'date' && el.type !== 'time' && el.type !== 'checkbox' && !el.readOnly && el.offsetParent !== null;
+    }) : [inp];
+    var curIdx = all.indexOf(inp);
+    if (curIdx < 0) curIdx = 0;
+
+    var modal = openModal({
+      title: guessFieldLabel(inp),
+      className: 'center big-inp-modal',
+      bodyHTML:
+        '<div class="big-inp-wrap">' +
+          '<input class="ui-input big-inp" id="bigFieldInput" autocomplete="off" />' +
+        '</div>',
+      footerHTML:
+        '<button type="button" class="btn sm" data-bf="prev">‹ 이전</button>' +
+        '<button type="button" class="btn sm" data-bf="next">다음 ›</button>' +
+        '<span class="spacer"></span>' +
+        '<button type="button" class="btn primary" data-bf="done">완료</button>'
+    });
+
+    var box = $('#bigFieldInput', modal.el);
+    var titleEl = $('.modal-head h3', modal.el);
+    var prevBtn = $('[data-bf="prev"]', modal.el);
+    var nextBtn = $('[data-bf="next"]', modal.el);
+
+    function loadIdx(i) {
+      curIdx = i;
+      inp = all[curIdx];
+      if (titleEl) titleEl.textContent = guessFieldLabel(inp);
+      box.type = (inp.type === 'number' || inp.type === 'tel') ? inp.type : 'text';
+      box.value = inp.value || '';
+      if (prevBtn) prevBtn.disabled = (curIdx <= 0);
+      if (nextBtn) nextBtn.disabled = (curIdx >= all.length - 1);
+      setTimeout(function () {
+        box.focus();
+        try { box.setSelectionRange(box.value.length, box.value.length); } catch (e) {}
+      }, 30);
+    }
+
+    function syncVal() {
+      if (!inp) return;
+      inp.value = box.value;
+      inp.dispatchEvent(new Event('input', { bubbles: true }));
+      inp.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+
+    box.addEventListener('input', syncVal);
+    box.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') {
+        syncVal();
+        if (curIdx < all.length - 1) loadIdx(curIdx + 1);
+        else modal.close();
+      }
+    });
+    if (prevBtn) prevBtn.addEventListener('click', function () { syncVal(); if (curIdx > 0) loadIdx(curIdx - 1); });
+    if (nextBtn) nextBtn.addEventListener('click', function () { syncVal(); if (curIdx < all.length - 1) loadIdx(curIdx + 1); });
+    $('[data-bf="done"]', modal.el).addEventListener('click', function () { syncVal(); modal.close(); });
+
+    loadIdx(curIdx);
+  }
+
   function boot() {
     document.addEventListener('click', function (e) {
-      var inp = e.target.closest('input[type="date"]');
-      if (!inp) return;
-      e.preventDefault();
-      inp.blur();
-      openDatePicker(inp);
+      var dateInp = e.target.closest('input[type="date"]');
+      if (dateInp) {
+        e.preventDefault();
+        dateInp.blur();
+        openDatePicker(dateInp);
+        return;
+      }
+      if (window.innerWidth <= 820) {
+        var sheetInp = e.target.closest('.sheet input.inp, .sheet input.inp-inline');
+        if (sheetInp && sheetInp.type !== 'time' && sheetInp.type !== 'checkbox' && !sheetInp.readOnly) {
+          e.preventDefault();
+          sheetInp.blur();
+          openBigFieldEditor(sheetInp);
+        }
+      }
     });
     var dl = $('#locList');
     if (dl && D.locations) {
