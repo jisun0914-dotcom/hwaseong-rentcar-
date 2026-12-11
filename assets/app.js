@@ -1943,21 +1943,44 @@
     return '화성렌트카_' + kind + '_' + todayISO() + n + '.png';
   }
 
+  function loadTermsFile(opts) {
+    if (!opts || !opts.termsUrl) return Promise.resolve(null);
+    return fetch(opts.termsUrl).then(function (r) {
+      if (!r.ok) return null;
+      return r.blob();
+    }).then(function (blob) {
+      if (!blob) return null;
+      var tName = opts.filename.replace(/\.png$/i, '_약관.jpg');
+      try { return { blob: blob, name: tName, file: new File([blob], tName, { type: 'image/jpeg' }) }; }
+      catch (e) { return { blob: blob, name: tName, file: null }; }
+    }).catch(function () { return null; });
+  }
+
   function shareOrDownload(canvas, opts) {
-    return canvasToBlob(canvas).then(function (blob) {
+    return Promise.all([canvasToBlob(canvas), loadTermsFile(opts)]).then(function (res) {
+      var blob = res[0], terms = res[1];
       var file = null;
       try { file = new File([blob], opts.filename, { type: 'image/png' }); } catch (e) { file = null; }
-      var canShare = !!(file && navigator.canShare && navigator.canShare({ files: [file] }) && navigator.share);
+      var files = [];
+      if (file) files.push(file);
+      if (terms && terms.file) files.push(terms.file);
+      var canShare = !!(files.length && navigator.canShare && navigator.canShare({ files: files }) && navigator.share);
+      if (!canShare && file && navigator.canShare && navigator.canShare({ files: [file] }) && navigator.share) {
+        files = [file];
+        canShare = true;
+      }
       if (canShare) {
-        return navigator.share({ files: [file], title: opts.title || '화성렌트카', text: opts.text || '' })
-          .then(function () { toast('공유 창을 열었습니다. 문자·카톡을 선택하세요'); })
+        return navigator.share({ files: files, title: opts.title || '화성렌트카', text: opts.text || '' })
+          .then(function () { toast(files.length > 1 ? '계약서+약관 2장을 공유창에 올렸습니다' : '공유 창을 열었습니다. 문자·카톡을 선택하세요'); })
           .catch(function (err) {
             if (err && err.name === 'AbortError') return;
             downloadBlob(blob, opts.filename);
+            if (terms && terms.blob) downloadBlob(terms.blob, terms.name);
             showShareFallback(opts);
           });
       }
       downloadBlob(blob, opts.filename);
+      if (terms && terms.blob) downloadBlob(terms.blob, terms.name);
       showShareFallback(opts);
       return null;
     });
@@ -1981,13 +2004,17 @@
   }
 
   function captureAnd(kind, sheet, opts) {
+    if (kind === 'image') {
+      return Promise.all([captureCanvas(sheet, opts).then(canvasToBlob), loadTermsFile(opts)]).then(function (res) {
+        downloadBlob(res[0], opts.filename);
+        if (res[1] && res[1].blob) downloadBlob(res[1].blob, res[1].name);
+        toast(res[1] ? '계약서·약관 이미지 2장을 저장했습니다' : ('이미지를 저장했습니다 (' + opts.filename + ')'));
+      }).catch(function (err) {
+        console.error(err);
+        toast('이미지를 만들지 못했습니다: ' + (err && err.message ? err.message : '알 수 없는 오류'));
+      });
+    }
     return captureCanvas(sheet, opts).then(function (canvas) {
-      if (kind === 'image') {
-        return canvasToBlob(canvas).then(function (blob) {
-          downloadBlob(blob, opts.filename);
-          toast('이미지를 저장했습니다 (' + opts.filename + ')');
-        });
-      }
       return shareOrDownload(canvas, opts);
     }).catch(function (err) {
       console.error(err);
@@ -2014,10 +2041,11 @@
     if (kind === 'print') { doPrint(sheet); return; }
     if (kind === 'sign') { openSignaturePad(key); return; }
     var meta = contractMeta(key);
+    var termsUrl = 'assets/terms-' + key + '.jpg';
     if (kind === 'image') {
-      captureAnd('image', sheet, { filename: docName(meta.title, meta.who), title: meta.text });
+      captureAnd('image', sheet, { filename: docName(meta.title, meta.who), title: meta.text, termsUrl: termsUrl });
     } else if (kind === 'share') {
-      captureAnd('share', sheet, { filename: docName(meta.title, meta.who), title: meta.text, text: meta.text });
+      captureAnd('share', sheet, { filename: docName(meta.title, meta.who), title: meta.text, text: meta.text, termsUrl: termsUrl });
     } else if (kind === 'fax') {
       captureAnd('fax', sheet, { fax: true, filename: docName(meta.title + '_팩스', meta.who), title: '화성렌트카 팩스 전송', text: meta.text });
     }
