@@ -2070,8 +2070,7 @@
       $('[data-sh="sms"]', m.el).addEventListener('click', function () {
         m.close();
         captureAnd('image', sheet, shareOpts).then(function () {
-          var smsHref = 'sms:' + phone + (meta.text ? ('?body=' + encodeURIComponent(meta.text)) : '');
-          location.href = smsHref;
+          location.href = 'sms:' + phone;
         });
       });
     } else if (kind === 'fax') {
