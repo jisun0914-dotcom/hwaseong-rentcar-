@@ -280,6 +280,7 @@
         if (fel) fel.checked = true;
         st[fk] = true;
       }
+      contractToClaim(true);
     } else {
       var label = v.fuel ? (D.fuelLabels[v.fuel] || '') : '';
       st.fuel = label;
@@ -344,6 +345,7 @@
       var match = D.vehicles.findIndex(function (v) { return v.plate === plate && conf(key).groups.indexOf(v.g) >= 0; });
       if (sel) sel.value = match >= 0 ? String(match) : (plate ? 'direct' : '');
     }
+    if (key === 'hwaseong') contractToClaim(true);
   }
 
   function renderSigs(key) {
@@ -2207,10 +2209,13 @@
       if (!S.contract.r_name && !S.contract.car_no) { toast('먼저 계약서에 임차인과 차량을 입력해 주세요'); return; }
       contractToClaim(false);
     });
-    $('#btnClaimFromContract').addEventListener('click', function () {
-      if (!S.contract.r_name && !S.contract.car_no) { toast('계약서에 입력된 내용이 없습니다'); return; }
-      contractToClaim(false);
-    });
+    var pullBtn = $('#btnClaimFromContract');
+    if (pullBtn) {
+      pullBtn.addEventListener('click', function () {
+        if (!S.contract.r_name && !S.contract.car_no) { toast('계약서에 입력된 내용이 없습니다'); return; }
+        contractToClaim(false);
+      });
+    }
     $('#btnClaimImage').addEventListener('click', function () {
       var meta = claimMeta();
       captureAnd('image', clSheet, { filename: docName('보험청구서', meta.who), title: meta.text });
@@ -2441,12 +2446,12 @@
           '<div class="field"><label>보상담당자</label><input id="qf_staff" value="' + esc(val('ins_staff')) + '" /></div>' +
         '</div>',
       footerHTML:
+        '<button type="button" class="btn sm" data-act="cancel">취소</button>' +
         '<span class="spacer"></span>' +
-        '<button type="button" class="btn" data-act="cancel">취소</button>' +
-        '<button type="button" class="btn primary" data-act="apply">서식에 채우기</button>'
+        '<button type="button" class="btn" data-act="apply">서식에 채우기</button>' +
+        '<button type="button" class="btn primary" data-act="applySign">✍️ 채우고 서명 받기</button>'
     });
-    $('[data-act="cancel"]', m.el).addEventListener('click', m.close);
-    $('[data-act="apply"]', m.el).addEventListener('click', function () {
+    function applyQuick() {
       var map = {
         r_name: $('#qf_name', m.el).value,
         r_phone: $('#qf_phone', m.el).value,
@@ -2467,8 +2472,17 @@
         el.dispatchEvent(new Event('input', { bubbles: true }));
         el.dispatchEvent(new Event('change', { bubbles: true }));
       });
+    }
+    $('[data-act="cancel"]', m.el).addEventListener('click', m.close);
+    $('[data-act="apply"]', m.el).addEventListener('click', function () {
+      applyQuick();
       m.close();
       toast('계약서에 입력 내용을 채웠습니다');
+    });
+    $('[data-act="applySign"]', m.el).addEventListener('click', function () {
+      applyQuick();
+      m.close();
+      openSignaturePad(company, SIG_DEFAULT);
     });
   }
 
