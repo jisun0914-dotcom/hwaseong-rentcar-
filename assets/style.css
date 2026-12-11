@@ -750,9 +750,11 @@ table.tax-tbl td.center { text-align: center; }
 .todo-board { padding: 4px 6px 8px; overflow-x: auto; }
 table.todo-tbl { width: 100%; border-collapse: collapse; font-size: 14px; }
 table.todo-tbl th { font-size: 11.5px; color: var(--slate); font-weight: 700; text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
-table.todo-tbl th.td-chk { text-align: center; width: 92px; }
-table.todo-tbl th.td-del { width: 34px; }
+table.todo-tbl th.td-chk { text-align: center; width: 1%; padding: 8px 4px; }
+table.todo-tbl th.td-del { width: 1%; padding: 8px 4px 8px 0; }
 table.todo-tbl td { padding: 9px 10px; border-bottom: 1px solid var(--line-soft); vertical-align: middle; }
+table.todo-tbl td.td-chk { text-align: center; width: 1%; padding: 9px 4px; white-space: nowrap; }
+table.todo-tbl td.td-del { text-align: right; width: 1%; padding: 9px 4px 9px 0; white-space: nowrap; }
 .todo-line { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .todo-text { font-weight: 700; color: #111827; }
 .todo-author { font-size: 11px; color: var(--slate-2); background: #f1f5f9; border-radius: 6px; padding: 1px 6px; font-weight: 600; white-space: nowrap; }
