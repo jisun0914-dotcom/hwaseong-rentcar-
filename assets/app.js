@@ -1241,31 +1241,28 @@
 
   function todoChecks(t) { return t.checks || {}; }
 
-  function renderTodo() {
-    var staff = S.staff;
-    var meName = myName();
-    var hint = $('#todoHint');
-    if (hint) hint.textContent = meName ? (meName + ' 님으로 체크하고 있습니다') : '직원을 선택하면 누가 체크했는지 기록됩니다';
-    $('#todoLegend').innerHTML = staff.map(function (s) {
-      return '<span class="legend-chip"><b>' + esc(s.name) + '</b> ' + esc(s.role) + '</span>';
-    }).join('') || '<span class="hint">관리자에서 직원을 추가하면 직원별 체크 칸이 생깁니다.</span>';
+  function todoDoneNames(t) {
+    var checks = todoChecks(t);
+    var names = [];
+    Object.keys(checks).forEach(function (k) {
+      if (!checks[k]) return;
+      var st = S.staff.find(function (s) { return s.id === k; });
+      names.push(st ? st.name : (typeof checks[k] === 'string' ? checks[k] : k));
+    });
+    return names;
+  }
 
-    $('#todoHead').innerHTML = '<tr><th class="td-task">할 일</th>' +
-      staff.map(function (s) { return '<th class="td-who">' + esc(s.name) + '</th>'; }).join('') +
-      '<th class="td-del"></th></tr>';
+  function renderTodo() {
+    $('#todoHead').innerHTML = '<tr><th class="td-task">할 일</th><th class="td-chk">완료</th><th class="td-del"></th></tr>';
 
     $('#todoBody').innerHTML = S.todos.map(function (t) {
-      var checks = todoChecks(t);
-      var doneAny = staff.some(function (s) { return checks[s.id]; });
-      return '<tr data-id="' + esc(t.id) + '" class="' + (doneAny ? 'todo-done' : '') + '">' +
-        '<td class="td-task"><span class="todo-text">' + esc(t.text) + '</span>' +
-        (t.created_by ? '<br /><span class="todo-sub">' + esc(t.created_by) + '</span>' : '') + '</td>' +
-        staff.map(function (s) {
-          var on = !!checks[s.id];
-          return '<td class="td-who"><label class="todo-check' + (on ? ' on' : '') + '">' +
-            '<input type="checkbox" data-todo="' + esc(t.id) + '" data-staff="' + esc(s.id) + '"' + (on ? ' checked' : '') + ' />' +
-            '<span>' + (on ? '✓' : '○') + '</span></label></td>';
-        }).join('') +
+      var doneNames = todoDoneNames(t);
+      var isDone = doneNames.length > 0;
+      var btnLabel = isDone ? ('✓ ' + doneNames.join(', ')) : '';
+      return '<tr data-id="' + esc(t.id) + '" class="' + (isDone ? 'todo-done' : '') + '">' +
+        '<td class="td-task"><div class="todo-line"><span class="todo-text">' + esc(t.text) + '</span>' +
+        (t.created_by ? '<span class="todo-author">' + esc(t.created_by) + '</span>' : '') + '</div></td>' +
+        '<td class="td-chk"><button type="button" class="todo-chk-btn' + (isDone ? ' on' : '') + '" data-toggle-todo="' + esc(t.id) + '" aria-label="완료 체크">' + esc(btnLabel) + '</button></td>' +
         '<td class="td-del"><button type="button" class="todo-del" data-del="' + esc(t.id) + '" aria-label="삭제">✕</button></td>' +
         '</tr>';
     }).join('') || '';
@@ -1273,18 +1270,43 @@
     $('#todoEmpty').hidden = S.todos.length > 0;
   }
 
+  function renderTodoSuggest() {
+    var box = $('#todoSuggest');
+    var input = $('#todoInput');
+    if (!box || !input) return;
+    var val = (input.value || '').trim();
+    var m = val.match(/([0-9가-힣A-Za-z]+)$/);
+    var q = m ? m[1].toLowerCase() : '';
+    if (!q || q.length < 2) { box.hidden = true; box.innerHTML = ''; return; }
+    var matches = D.vehicles.filter(function (v) {
+      return v.plate.toLowerCase().indexOf(q) >= 0 || v.model.toLowerCase().indexOf(q) >= 0;
+    }).slice(0, 6);
+    if (!matches.length) { box.hidden = true; box.innerHTML = ''; return; }
+    box.hidden = false;
+    box.innerHTML = matches.map(function (v) {
+      return '<button type="button" class="todo-sug-chip" data-pick-plate="' + esc(v.plate) + '">' +
+        esc(v.plate) + ' <span class="muted">' + esc(v.model) + '</span></button>';
+    }).join('');
+  }
+
   function addTodo() {
     var input = $('#todoInput');
     var text = (input.value || '').trim();
     if (!text) { input.focus(); return; }
-    var draft = { id: 'tmp-' + uid(), text: text, checks: {}, created_by: myName() || '앱' };
+    var who = myName();
+    if (!who) {
+      pickMe(function () { addTodo(); });
+      return;
+    }
+    var draft = { id: 'tmp-' + uid(), text: text, checks: {}, created_by: who };
     S.todos.unshift(draft);
     save(STORE.todo, S.todos);
     renderTodo();
     input.value = '';
+    renderTodoSuggest();
     input.focus();
     if (HR_DB && HR_DB.enabled) {
-      HR_DB.todoAdd(text, myName() || '앱').then(function (row) {
+      HR_DB.todoAdd(text, who).then(function (row) {
         if (!row) return;
         var i = S.todos.findIndex(function (x) { return x.id === draft.id; });
         if (i >= 0) S.todos[i] = row;
@@ -1298,11 +1320,22 @@
     toast('할 일을 추가했습니다');
   }
 
-  function toggleTodo(id, staffId, on) {
+  function toggleTodoSingle(id) {
     var t = S.todos.find(function (x) { return x.id === id; });
     if (!t) return;
     t.checks = t.checks || {};
-    if (on) t.checks[staffId] = true; else delete t.checks[staffId];
+    var doneKeys = Object.keys(t.checks).filter(function (k) { return !!t.checks[k]; });
+    if (doneKeys.length > 0) {
+      t.checks = {};
+    } else {
+      var m = me();
+      if (!m) {
+        pickMe(function () { toggleTodoSingle(id); });
+        return;
+      }
+      t.checks = {};
+      t.checks[m.id] = m.name;
+    }
     save(STORE.todo, S.todos);
     renderTodo();
     if (HR_DB && HR_DB.enabled && String(id).indexOf('tmp-') !== 0) {
@@ -1330,16 +1363,24 @@
 
     $('#btnTodoAdd').addEventListener('click', addTodo);
     $('#todoInput').addEventListener('keydown', function (e) { if (e.key === 'Enter') addTodo(); });
-    $('#todoWho').addEventListener('keydown', function (e) { if (e.key === 'Enter') addTodo(); });
-    $('#todoBody').addEventListener('change', function (e) {
-      var cb = e.target.closest('input[data-todo]');
-      if (!cb) return;
-      toggleTodo(cb.dataset.todo, cb.dataset.staff, cb.checked);
-    });
+    $('#todoInput').addEventListener('input', renderTodoSuggest);
+    var sug = $('#todoSuggest');
+    if (sug) {
+      sug.addEventListener('click', function (e) {
+        var b = e.target.closest('[data-pick-plate]');
+        if (!b) return;
+        var input = $('#todoInput');
+        var v = input.value || '';
+        input.value = v.replace(/([0-9가-힣A-Za-z]+)$/, b.dataset.pickPlate + ' ');
+        renderTodoSuggest();
+        input.focus();
+      });
+    }
     $('#todoBody').addEventListener('click', function (e) {
+      var tgl = e.target.closest('[data-toggle-todo]');
+      if (tgl) { toggleTodoSingle(tgl.dataset.toggleTodo); return; }
       var b = e.target.closest('[data-del]');
-      if (!b) return;
-      deleteTodo(b.dataset.del);
+      if (b) { deleteTodo(b.dataset.del); return; }
     });
     $('#btnTodoClearDone').addEventListener('click', function () {
       var done = S.todos.filter(function (t) { return Object.keys(t.checks || {}).length; });

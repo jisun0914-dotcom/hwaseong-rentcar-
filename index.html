@@ -1090,12 +1090,12 @@
   <section class="panel" id="panel-todo">
     <div class="wrap">
       <div class="card todo-add no-print">
-        <input class="ui-input" id="todoInput" type="text" placeholder="할 일을 한 줄로 입력하고 Enter (예: 향남기아 4161 입고 확인)" />
-        <input class="ui-input" id="todoWho" type="text" placeholder="요청/메모 (선택)" />
-        <button type="button" class="btn accent" id="btnTodoAdd">＋ 추가</button>
+        <div class="todo-input-row">
+          <input class="ui-input" id="todoInput" type="text" placeholder="차번호 또는 할 일 한 줄 입력 (예: 4160 배차해)" autocomplete="off" />
+          <button type="button" class="btn accent" id="btnTodoAdd">＋ 추가</button>
+        </div>
+        <div class="todo-suggest" id="todoSuggest" hidden></div>
       </div>
-      <div class="todo-legend no-print" id="todoLegend"></div>
-      <div class="hint" id="todoHint" style="margin:-4px 0 8px"></div>
       <div class="card todo-board">
         <table class="todo-tbl" id="todoTable">
           <thead id="todoHead"></thead>
