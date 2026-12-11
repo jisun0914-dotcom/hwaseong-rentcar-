@@ -1196,10 +1196,12 @@
           return '<button type="button" class="status-opt' + (c.code === rec.code ? ' on' : '') + '" data-code="' + c.code + '">' +
             '<span class="s-ico ' + c.cls + '">' + (c.short || '·') + '</span><span>' + esc(c.label) + '</span></button>';
         }).join('') + '</div>' +
-        '<div class="quick-chips">' + (D.locations || []).map(function (loc) {
-          return '<button type="button" class="chip" data-loc="' + esc(loc) + '">' + esc(loc) + '</button>';
-        }).join('') + '</div>' +
-        '<div class="status-memo-row"><input class="ui-input" id="statusMemo" list="locList" placeholder="직접입력 (예: 능동, 오산, 현마)" value="' + esc(rec.memo) + '" /></div>',
+        '<div id="statusMemoWrap"' + (rec.code === 'memo' ? '' : ' hidden') + '>' +
+          '<div class="quick-chips">' + (D.locations || []).map(function (loc) {
+            return '<button type="button" class="chip" data-loc="' + esc(loc) + '">' + esc(loc) + '</button>';
+          }).join('') + '</div>' +
+          '<div class="status-memo-row"><input class="ui-input" id="statusMemo" list="locList" placeholder="직접입력 (예: 능동, 오산, 현마)" value="' + esc(rec.memo) + '" /></div>' +
+        '</div>',
       footerHTML: '<span class="spacer"></span><button type="button" class="btn" data-act="cancel">취소</button>' +
         '<button type="button" class="btn primary" data-act="save">저장</button>'
     });
@@ -1208,6 +1210,8 @@
       b.addEventListener('click', function () {
         pending.code = b.dataset.code;
         $$('.status-opt', m.el).forEach(function (x) { x.classList.toggle('on', x === b); });
+        var wrap = $('#statusMemoWrap', m.el);
+        if (wrap) wrap.hidden = (b.dataset.code !== 'memo');
         if (b.dataset.code === 'memo') $('#statusMemo', m.el).focus();
       });
     });
