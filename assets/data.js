@@ -120,7 +120,7 @@ window.HR_DATA = {
     { g: '장기렌트', model: 'GV80', plate: '146하4632', fuel: 'G', note: '현철' },
     { g: '장기렌트', model: '쏘렌토', plate: '146하4764', fuel: 'D' },
     { g: '장기렌트', model: 'G90', plate: '146하3963', fuel: 'G' },
-    { g: '장기렌트', model: 'K5', plate: '146하4144', fuel: 'G', note: '항기' },
+    { g: '장기렌트', model: 'K5', plate: '146하4144', fuel: 'G', note: '향기' },
     { g: '장기렌트', model: '카니발', plate: '146하4462', fuel: 'D' },
 
     /* ---- 장기렌트(화성)에 포함: 셀프카 / 쏘나타 ---- */

@@ -88,7 +88,7 @@
     hwaseong: {
       label: '화성 본사', short: '화성', panel: 'panel-hwaseong',
       sheetSel: '#contractSheet', stateKey: 'contract', store: STORE.contract,
-      marksStore: STORE.marksHw, sigKey: 'hw', groups: ['화성', '장기렌트', 'SOS', '셀프카'],
+      marksStore: STORE.marksHw, sigKey: 'hw', groups: ['화성'],
       picker: '#vehiclePicker', fuelChip: '#fuelChip'
     },
     lotte: {
