@@ -1623,7 +1623,7 @@
     return out;
   }
 
-  function openSignaturePad(key, initial) {
+  function openSignaturePad(key, initial, onDone) {
     key = key || S.company;
     var roles = sigRoles(key);
     if (!roles.length) return;
@@ -1721,6 +1721,7 @@
       if (S.tab !== key) setTab(key);
       renderSigs(key);
       toast(picked.length + '곳에 서명을 적용했습니다');
+      if (typeof onDone === 'function') onDone();
     });
   }
 
@@ -2452,7 +2453,7 @@
         '<button type="button" class="btn sm" data-act="cancel">취소</button>' +
         '<span class="spacer"></span>' +
         '<button type="button" class="btn" data-act="apply">서식에 채우기</button>' +
-        '<button type="button" class="btn primary" data-act="applySign">✍️ 채우고 서명 받기</button>'
+        '<button type="button" class="btn primary" data-act="applySign">✍️ 채우고 서명·전송</button>'
     });
     function applyQuick() {
       var map = {
@@ -2485,7 +2486,9 @@
     $('[data-act="applySign"]', m.el).addEventListener('click', function () {
       applyQuick();
       m.close();
-      openSignaturePad(company, SIG_DEFAULT);
+      openSignaturePad(company, SIG_DEFAULT, function () {
+        doDocAction('share', company);
+      });
     });
   }
 
