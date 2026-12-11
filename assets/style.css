@@ -356,58 +356,14 @@ tr.row-money td { font-weight: 600; }
 
 @media screen and (max-width: 820px) {
   .wrap { padding: 10px 10px 0; }
-  .sheet { width: 100%; padding: 12px 11px; font-size: 12px; }
+  .sheet-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; width: 100%; border-radius: 10px; }
+  .sheet { width: 760px; min-width: 760px; padding: 16px 18px; }
   .toolbar { padding: 8px 10px; gap: 7px; }
   .toolbar .btn { padding: 7px 9px; font-size: 12px; }
   .toolbar-row.actions { gap: 5px; }
   select.picker { max-width: none; flex: 1 1 140px; }
-
-  /* 모바일: 문서를 입력 폼처럼 세로 배치 */
-  .sheet:not(.capture) table.form-tbl,
-  .sheet:not(.capture) table.form-tbl tbody,
-  .sheet:not(.capture) table.form-tbl tr,
-  .sheet:not(.capture) table.form-tbl th,
-  .sheet:not(.capture) table.form-tbl td { display: block; width: auto !important; border: none; }
-  .sheet:not(.capture) table.form-tbl { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
-  .sheet:not(.capture) table.form-tbl tr { border-bottom: 1px solid var(--line-soft); padding: 6px 8px; }
-  .sheet:not(.capture) table.form-tbl tr:last-child { border-bottom: none; }
-  .sheet:not(.capture) table.form-tbl th { background: none; text-align: left; font-size: 11px; color: var(--slate); padding: 0 0 2px; font-weight: 700; letter-spacing: 0; }
-  .sheet:not(.capture) table.form-tbl th.rot { display: none; }
-  .sheet:not(.capture) table.form-tbl td { padding: 0; }
-  .sheet:not(.capture) .inp, .sheet:not(.capture) .inp-inline { background: #f6f8fb; font-size: 14px; padding: 6px 8px; border-radius: 7px; border-bottom: none; text-align: left; }
-  .sheet:not(.capture) .diag-cell { margin-top: 6px; }
-  .sheet:not(.capture) .etc-grid { display: block; border: 1px solid var(--line); }
-  .sheet:not(.capture) .etc-left { display: block; border-right: none; }
-  .sheet:not(.capture) .etc-th { display: none; }
-  .sheet:not(.capture) .terms-cols { display: block; }
-  .sheet:not(.capture) .terms-col { display: block; padding-right: 0; }
-  .sheet:not(.capture) table.sign-grid, .sheet:not(.capture) table.sign-grid > tbody,
-  .sheet:not(.capture) table.sign-grid > tbody > tr,
-  .sheet:not(.capture) table.sign-grid > tbody > tr > td { display: block; width: 100% !important; }
-  .sheet:not(.capture) table.claim-tbl,
-  .sheet:not(.capture) table.claim-tbl tbody,
-  .sheet:not(.capture) table.claim-tbl tr,
-  .sheet:not(.capture) table.claim-tbl th,
-  .sheet:not(.capture) table.claim-tbl td { display: block; width: auto !important; }
-  .sheet:not(.capture) table.claim-tbl th { text-align: left; font-size: 11px; padding: 0 0 2px; border: none; background: none; }
-  .sheet:not(.capture) table.claim-tbl td { border: none; padding: 0; }
-  .sheet:not(.capture) table.claim-tbl tr { border-bottom: 1px solid var(--line-soft); padding: 6px 8px; }
-  .sheet:not(.capture) table.tax-tbl,
-  .sheet:not(.capture) table.tax-tbl tbody,
-  .sheet:not(.capture) table.tax-tbl tr,
-  .sheet:not(.capture) table.tax-tbl th,
-  .sheet:not(.capture) table.tax-tbl td { display: block; width: auto !important; border: none; }
-  .sheet:not(.capture) table.tax-tbl tr { border-bottom: 1px solid var(--line-soft); padding: 5px 8px; }
-  .sheet:not(.capture) table.tax-tbl th { text-align: left; font-size: 11px; background: none; padding: 0; color: var(--slate); }
-  .sheet:not(.capture) table.meta-tbl, .sheet:not(.capture) table.meta-tbl tbody,
-  .sheet:not(.capture) table.meta-tbl tr, .sheet:not(.capture) table.meta-tbl td { display: block; width: auto !important; text-align: left !important; }
-  .sheet:not(.capture) .top-intro, .sheet:not(.capture) .greeting { font-size: 12px; }
-  .sheet:not(.capture) .field-grid, .field-grid { grid-template-columns: 1fr; }
+  .field-grid { grid-template-columns: 1fr; }
   .field-grid .field.wide { grid-column: auto; }
-  .sheet:not(.capture) .doc-title { font-size: 18px; letter-spacing: 1px; }
-  .sheet:not(.capture) .sign-date { font-size: 13px; }
-  .sheet:not(.capture) .cutline { display: none; }
-  .sheet:not(.capture) .mail-line { flex-direction: column; font-size: 12px; gap: 2px; }
 }
 
 /* 캡처(이미지/PDF/팩스) 시에는 항상 A4 넓은 레이아웃 */
