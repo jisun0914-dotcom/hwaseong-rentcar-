@@ -2510,7 +2510,17 @@
         '<button type="button" class="btn" data-act="apply">서식에 채우기</button>' +
         '<button type="button" class="btn primary" data-act="applySign">✍️ 채우고 서명·전송</button>'
     });
+    function formatQuickInputs() {
+      var pEl = $('#qf_phone', m.el);
+      var iEl = $('#qf_id', m.el);
+      if (pEl) pEl.value = formatSpecialField({ dataset: { key: 'r_phone' } }, pEl.value);
+      if (iEl && idKey === 'r_rrn') iEl.value = formatSpecialField({ dataset: { key: 'r_rrn' } }, iEl.value);
+    }
+    $('#qf_phone', m.el).addEventListener('input', formatQuickInputs);
+    $('#qf_id', m.el).addEventListener('input', formatQuickInputs);
+
     function applyQuick() {
+      formatQuickInputs();
       var map = {
         r_name: $('#qf_name', m.el).value,
         r_phone: $('#qf_phone', m.el).value,
