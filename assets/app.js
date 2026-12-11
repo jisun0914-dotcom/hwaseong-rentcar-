@@ -2492,6 +2492,98 @@
     });
   }
 
+  /* ---------------- 빠른 시간 선택 팝업 ---------------- */
+  function openTimePicker(input) {
+    var cur = (input.value || '').match(/^(\d{2}):(\d{2})/);
+    var now = new Date();
+    var h24 = cur ? parseInt(cur[1], 10) : now.getHours();
+    var min = cur ? parseInt(cur[2], 10) : 0;
+    var ampm = h24 >= 12 ? 'PM' : 'AM';
+    var h12 = h24 % 12; if (h12 === 0) h12 = 12;
+
+    var modal = openModal({
+      title: '시간 선택',
+      className: 'center dp-modal',
+      bodyHTML:
+        '<div class="tp-ampm">' +
+          '<button type="button" data-tp-ap="AM" class="' + (ampm === 'AM' ? 'on' : '') + '">오전</button>' +
+          '<button type="button" data-tp-ap="PM" class="' + (ampm === 'PM' ? 'on' : '') + '">오후</button>' +
+        '</div>' +
+        '<div class="tp-inputs">' +
+          '<input type="tel" inputmode="numeric" maxlength="2" class="ui-input tp-num" id="tpHour" value="' + pad2(h12) + '" />' +
+          '<span class="tp-colon">:</span>' +
+          '<input type="tel" inputmode="numeric" maxlength="2" class="ui-input tp-num" id="tpMin" value="' + pad2(min) + '" />' +
+        '</div>' +
+        '<div class="tp-lbl">시 선택</div>' +
+        '<div class="tp-chips" id="tpHours">' +
+          [9, 10, 11, 12, 1, 2, 3, 4, 5, 6, 7, 8].map(function (n) {
+            return '<button type="button" data-tp-h="' + n + '">' + n + '</button>';
+          }).join('') +
+        '</div>' +
+        '<div class="tp-lbl">분 선택</div>' +
+        '<div class="tp-chips" id="tpMins">' +
+          [0, 10, 20, 30, 40, 50].map(function (n) {
+            return '<button type="button" data-tp-m="' + n + '">' + pad2(n) + '</button>';
+          }).join('') +
+        '</div>',
+      footerHTML:
+        '<button type="button" class="btn sm" data-tp="now">현재시간</button>' +
+        '<button type="button" class="btn sm" data-tp="clear">지우기</button>' +
+        '<span class="spacer"></span>' +
+        '<button type="button" class="btn sm" data-tp="close">취소</button>' +
+        '<button type="button" class="btn primary" data-tp="apply">적용</button>'
+    });
+
+    var hEl = $('#tpHour', modal.el);
+    var mEl = $('#tpMin', modal.el);
+
+    function syncChips() {
+      var hv = parseInt(hEl.value, 10);
+      var mv = parseInt(mEl.value, 10);
+      $$('[data-tp-ap]', modal.el).forEach(function (b) { b.classList.toggle('on', b.dataset.tpAp === ampm); });
+      $$('[data-tp-h]', modal.el).forEach(function (b) { b.classList.toggle('on', Number(b.dataset.tpH) === hv); });
+      $$('[data-tp-m]', modal.el).forEach(function (b) { b.classList.toggle('on', Number(b.dataset.tpM) === mv); });
+    }
+
+    function applyTime(val) {
+      input.value = val;
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+      modal.close();
+    }
+
+    modal.el.addEventListener('click', function (e) {
+      var ap = e.target.closest('[data-tp-ap]');
+      if (ap) { ampm = ap.dataset.tpAp; syncChips(); return; }
+      var hb = e.target.closest('[data-tp-h]');
+      if (hb) { hEl.value = pad2(Number(hb.dataset.tpH)); syncChips(); return; }
+      var mb = e.target.closest('[data-tp-m]');
+      if (mb) { mEl.value = pad2(Number(mb.dataset.tpM)); syncChips(); return; }
+      var act = e.target.closest('[data-tp]');
+      if (!act) return;
+      var k = act.dataset.tp;
+      if (k === 'clear') applyTime('');
+      else if (k === 'close') modal.close();
+      else if (k === 'now') {
+        var d = new Date();
+        applyTime(pad2(d.getHours()) + ':' + pad2(d.getMinutes()));
+      } else if (k === 'apply') {
+        var hh = parseInt(hEl.value, 10);
+        var mm = parseInt(mEl.value, 10);
+        if (isNaN(hh) || hh < 1 || hh > 23) { toast('시간을 1~12 사이로 입력해 주세요'); return; }
+        if (isNaN(mm) || mm < 0 || mm > 59) { toast('분을 0~59 사이로 입력해 주세요'); return; }
+        var outH = hh;
+        if (hh <= 12) {
+          outH = (ampm === 'AM') ? (hh === 12 ? 0 : hh) : (hh === 12 ? 12 : hh + 12);
+        }
+        applyTime(pad2(outH) + ':' + pad2(mm));
+      }
+    });
+    hEl.addEventListener('input', syncChips);
+    mEl.addEventListener('input', syncChips);
+    syncChips();
+  }
+
   function boot() {
     document.addEventListener('click', function (e) {
       var qfBtn = e.target.closest('[data-quick-fill]');
@@ -2504,6 +2596,13 @@
         e.preventDefault();
         dateInp.blur();
         openDatePicker(dateInp);
+        return;
+      }
+      var timeInp = e.target.closest('input[type="time"]');
+      if (timeInp) {
+        e.preventDefault();
+        timeInp.blur();
+        openTimePicker(timeInp);
         return;
       }
       if (window.innerWidth <= 820) {

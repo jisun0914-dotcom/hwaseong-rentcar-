@@ -790,6 +790,18 @@ tr.todo-done .todo-text { color: var(--slate-2); text-decoration: line-through; 
 .dp-day.sel { background: #1d4ed8; color: #ffffff !important; }
 .dp-empty { height: 42px; }
 
+/* ---------- 빠른 시간 선택 팝업 ---------- */
+.tp-ampm { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
+.tp-ampm button { padding: 10px; border-radius: 10px; border: 1.5px solid var(--line); background: #fff; font-size: 15px; font-weight: 800; color: var(--slate); }
+.tp-ampm button.on { background: var(--navy); border-color: var(--navy); color: #fff; }
+.tp-inputs { display: flex; align-items: center; justify-content: center; gap: 8px; margin-bottom: 12px; }
+.tp-num { width: 84px; text-align: center; font-size: 26px !important; font-weight: 800; padding: 10px 6px !important; border-radius: 10px; border: 1.5px solid var(--accent); background: #fff; color: #0f2438; }
+.tp-colon { font-size: 26px; font-weight: 800; color: #0f2438; }
+.tp-lbl { font-size: 11.5px; font-weight: 700; color: var(--slate-2); margin: 8px 0 5px; }
+.tp-chips { display: grid; grid-template-columns: repeat(6, 1fr); gap: 5px; }
+.tp-chips button { padding: 8px 0; border-radius: 8px; border: 1px solid var(--line); background: #f8fafc; font-size: 13.5px; font-weight: 700; color: #0f2438; }
+.tp-chips button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+
 /* ---------- 모바일 큰 글씨 입력 팝업 ---------- */
 .big-inp-modal .modal { max-width: 420px; background: #fff; }
 .big-inp-wrap { padding: 4px 0; }
