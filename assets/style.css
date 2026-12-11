@@ -892,3 +892,24 @@ table.tax-book .tb-v { font-size: 9px; }
 .lt-serial-box .inp { color: #111; }
 .lt-brand b { color: #c8102e; }
 .lt-call { color: #c8102e; }
+
+/* ---------- 화성 서브탭 (계약서 / 청구서 / 보험보증) ---------- */
+.subview { display: none; }
+.subview.active { display: block; }
+.subtabs-wrap { padding-bottom: 0; }
+.subtabs { display: flex; gap: 4px; flex-wrap: wrap; padding: 4px 0 2px; }
+.subtabs button {
+  border: 1px solid var(--line); background: #fff; color: var(--slate);
+  padding: 8px 14px; border-radius: 999px; font-size: 13px; font-weight: 700; white-space: nowrap;
+}
+.subtabs button:hover { border-color: #b9c6d6; color: var(--navy); }
+.subtabs button.on { background: var(--navy); border-color: var(--navy); color: #fff; }
+@media (max-width: 900px) {
+  .subtabs { gap: 3px; }
+  .subtabs button { padding: 7px 10px; font-size: 12px; flex: 1 1 auto; }
+}
+@media print {
+  .subtabs { display: none !important; }
+  .subview { display: none !important; }
+  .subview.active { display: block !important; }
+}
