@@ -29,7 +29,7 @@
     claim: {}, rows: [], sigs: {}, marks: [],
     filters: { q: '', month: '', insurer: '', unpaid: false },
     claimSourceNo: null,
-    tab: 'hwaseong', company: 'hwaseong', subview: 'contract',
+    tab: 'vehicles', company: 'hwaseong', subview: 'contract',
     periodEdited: false, daysEdited: false,
     veh: {}, vehFilter: { q: '', g: '', st: '' },
     todos: [], staff: []
@@ -2254,6 +2254,46 @@
       b.addEventListener('click', function () { setSubView(b.dataset.view); });
     });
 
+    // 가로 스와이프 탭 전환 (차량현황 ↔ 화성 ↔ 롯데 ↔ SK ↔ To Do)
+    (function initTabSwipe() {
+      var TAB_ORDER = ['vehicles', 'hwaseong', 'lotte', 'sk', 'todo'];
+      var mainEl = $('main');
+      if (!mainEl) return;
+      var sx = 0, sy = 0, st = 0, blocked = false;
+      function hasHScroll(el) {
+        while (el && el !== mainEl && el !== document.body) {
+          if (el.scrollWidth > el.clientWidth + 6) {
+            var ov = getComputedStyle(el).overflowX;
+            if (ov === 'auto' || ov === 'scroll') return true;
+          }
+          el = el.parentElement;
+        }
+        return false;
+      }
+      mainEl.addEventListener('touchstart', function (e) {
+        if (!e.touches || e.touches.length !== 1) { blocked = true; return; }
+        var t = e.target;
+        if (t.closest('.modal-back, input, textarea, select, canvas') || hasHScroll(t)) {
+          blocked = true; return;
+        }
+        blocked = false;
+        sx = e.touches[0].clientX;
+        sy = e.touches[0].clientY;
+        st = Date.now();
+      }, { passive: true });
+      mainEl.addEventListener('touchend', function (e) {
+        if (blocked || !e.changedTouches || e.changedTouches.length !== 1) return;
+        var dx = e.changedTouches[0].clientX - sx;
+        var dy = e.changedTouches[0].clientY - sy;
+        if (Date.now() - st > 650) return;
+        if (Math.abs(dx) < 58 || Math.abs(dx) < Math.abs(dy) * 1.45) return;
+        var cur = TAB_ORDER.indexOf(S.tab);
+        if (cur < 0) return;
+        var next = dx < 0 ? cur + 1 : cur - 1;
+        if (next >= 0 && next < TAB_ORDER.length) setTab(TAB_ORDER[next]);
+      }, { passive: true });
+    })();
+
     document.addEventListener('click', function (e) {
       var doc = e.target.closest('[data-doc]');
       if (doc) { doDocAction(doc.dataset.doc, doc.dataset.company); return; }
@@ -2707,6 +2747,8 @@
     if (['hwaseong', 'lotte', 'sk', 'vehicles', 'todo'].indexOf(parts[0]) >= 0) {
       setTab(parts[0], false);
       if (parts[0] === 'hwaseong' && ['contract', 'claim', 'list'].indexOf(parts[1]) >= 0) setSubView(parts[1]);
+    } else {
+      setTab('vehicles', false);
     }
     fitSheets();
     window.addEventListener('resize', fitSheets);

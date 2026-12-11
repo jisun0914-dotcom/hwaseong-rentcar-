@@ -28,7 +28,7 @@
 <meta name="twitter:title" content="화성렌트카 통합업무" />
 <meta name="twitter:description" content="화성렌트카 · 롯데렌터카 · SK렌터카 모바일 계약서 작성, 보험청구서 자동연동, 차량보유현황, To Do" />
 <meta name="twitter:image" content="https://jisun0914-dotcom.github.io/hwaseong-rentcar-/og-image.png?v=20261211-1" />
-<link rel="stylesheet" href="assets/style.css?v=20261211-26" />
+<link rel="stylesheet" href="assets/style.css?v=20261211-28" />
 </head>
 <body>
 
@@ -41,10 +41,10 @@
     </div>
   </div>
   <nav class="tabs" id="tabsTop" aria-label="메인 메뉴">
-    <button type="button" data-tab="hwaseong" class="active">🏢 화성</button>
+    <button type="button" data-tab="vehicles" class="active">📊 차량현황</button>
+    <button type="button" data-tab="hwaseong">🏢 화성</button>
     <button type="button" data-tab="lotte">🚗 롯데</button>
     <button type="button" data-tab="sk">🚙 SK</button>
-    <button type="button" data-tab="vehicles">📊 차량현황</button>
     <button type="button" data-tab="todo">✅ To Do</button>
   </nav>
   <div class="topbar-meta" id="todayLabel"></div>
@@ -54,7 +54,7 @@
 
 <main>
   <!-- ================= 화성 (계약서 · 청구서 · 보험보증) ================= -->
-  <section class="panel active" id="panel-hwaseong">
+  <section class="panel" id="panel-hwaseong">
     <div class="wrap subtabs-wrap">
       <div class="subtabs no-print" id="hwSubTabs">
         <button type="button" data-view="contract" class="on">📄 계약서</button>
@@ -1088,7 +1088,7 @@
   </section>
 
   <!-- ================= 차량보유현황 (사무실 클립보드) ================= -->
-  <section class="panel" id="panel-vehicles">
+  <section class="panel active" id="panel-vehicles">
     <div class="wrap">
       <div class="clip-bar no-print">
         <div class="clip-legend">
@@ -1134,10 +1134,10 @@
 </main>
 
 <nav class="tabbar" id="tabsBottom" aria-label="메인 메뉴">
-  <button type="button" data-tab="hwaseong" class="active"><span class="ico">🏢</span>화성</button>
+  <button type="button" data-tab="vehicles" class="active"><span class="ico">📊</span>차량현황</button>
+  <button type="button" data-tab="hwaseong"><span class="ico">🏢</span>화성</button>
   <button type="button" data-tab="lotte"><span class="ico">🚗</span>롯데</button>
   <button type="button" data-tab="sk"><span class="ico">🚙</span>SK</button>
-  <button type="button" data-tab="vehicles"><span class="ico">📊</span>차량현황</button>
   <button type="button" data-tab="todo"><span class="ico">✅</span>To Do</button>
 </nav>
 
@@ -1149,9 +1149,9 @@
 <script src="vendor/html-to-image.js"></script>
 <script src="vendor/html2canvas.min.js"></script>
 <script src="vendor/xlsx.full.min.js"></script>
-<script src="assets/config.js?v=20261211-26"></script>
-<script src="assets/data.js?v=20261211-26"></script>
-<script src="assets/db.js?v=20261211-26"></script>
-<script src="assets/app.js?v=20261211-26"></script>
+<script src="assets/config.js?v=20261211-28"></script>
+<script src="assets/data.js?v=20261211-28"></script>
+<script src="assets/db.js?v=20261211-28"></script>
+<script src="assets/app.js?v=20261211-28"></script>
 </body>
 </html>
