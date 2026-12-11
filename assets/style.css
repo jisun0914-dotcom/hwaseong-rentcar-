@@ -468,15 +468,19 @@ tr.row-money td { font-weight: 600; }
 .sheet.fax-mode .seal-stamp { border-color: #000 !important; }
 
 /* 인쇄 */
-@page { size: A4 portrait; margin: 8mm; }
+@page { size: A4 portrait; margin: 6mm; }
 @media print {
   body { background: #fff !important; }
   .topbar, .tabbar, .toolbar, .filter-bar, .summary-grid, .modal-back, #toast, .no-print { display: none !important; }
   main { padding: 0 !important; }
   .wrap { max-width: none; padding: 0 !important; }
-  .sheet-wrap { padding: 0 !important; }
-  .sheet { box-shadow: none !important; border: none !important; margin: 0 !important; page-break-after: always; }
-  .sheet:last-child { page-break-after: auto; }
+  .sheet-wrap { padding: 0 !important; display: block !important; }
+  .sheet, .sheet.capture {
+    box-shadow: none !important; border: none !important; margin: 0 auto !important;
+    width: 794px !important; max-width: none !important; padding: 0 !important;
+    zoom: 0.92; page-break-after: auto; break-after: auto;
+  }
+  .claim-sheet { border: 1.2px solid #222 !important; }
 }
 
 /* ---------- 서명 ---------- */
