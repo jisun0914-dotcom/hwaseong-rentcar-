@@ -8,6 +8,7 @@
 }
 
 :root {
+  color-scheme: light;
   --navy: #0f2438;
   --navy-2: #1b3a5c;
   --slate: #475569;
@@ -770,6 +771,24 @@ tr.todo-done .todo-text { color: var(--slate-2); text-decoration: line-through; 
 
 /* ---------- 관리자 ---------- */
 .admin-modal .modal { max-width: 640px; }
+
+/* ---------- 밝은 달력 팝업 ---------- */
+.dp-modal .modal { max-width: 360px; background: #ffffff; }
+.dp-nav { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+.dp-ym { font-size: 17px; font-weight: 800; color: #0f2438; }
+.dp-nav-btn { width: 38px; height: 38px; border-radius: 10px; border: 1px solid var(--line); background: #fff; color: #0f2438; font-size: 18px; font-weight: 700; display: grid; place-items: center; }
+.dp-nav-btn:active { background: #f1f5f9; }
+.dp-weekdays { display: grid; grid-template-columns: repeat(7, 1fr); text-align: center; font-size: 12px; font-weight: 700; color: var(--slate-2); margin-bottom: 6px; }
+.dp-weekdays span:first-child { color: #dc2626; }
+.dp-weekdays span:last-child { color: #2563eb; }
+.dp-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+.dp-day { height: 42px; border: none; border-radius: 10px; background: #ffffff; color: #111827; font-size: 15.5px; font-weight: 700; display: grid; place-items: center; }
+.dp-day:hover { background: #f1f5f9; }
+.dp-day.sun { color: #dc2626; }
+.dp-day.sat { color: #2563eb; }
+.dp-day.today { box-shadow: inset 0 0 0 1.5px #2563eb; }
+.dp-day.sel { background: #1d4ed8; color: #ffffff !important; }
+.dp-empty { height: 42px; }
 .admin-title { font-size: 13px; font-weight: 800; margin-bottom: 8px; }
 .admin-title .hint { font-weight: 500; }
 .staff-list { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; margin-bottom: 10px; max-height: 300px; overflow-y: auto; }

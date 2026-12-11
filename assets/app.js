@@ -1200,7 +1200,7 @@
           '<div class="quick-chips">' + (D.locations || []).map(function (loc) {
             return '<button type="button" class="chip" data-loc="' + esc(loc) + '">' + esc(loc) + '</button>';
           }).join('') + '</div>' +
-          '<div class="status-memo-row"><input class="ui-input" id="statusMemo" list="locList" placeholder="직접입력 (예: 능동, 오산, 현마)" value="' + esc(rec.memo) + '" /></div>' +
+          '<div class="status-memo-row"><input class="ui-input" id="statusMemo" placeholder="직접입력 (예: 능동, 오산, 현마)" value="' + esc(rec.memo) + '" autocomplete="off" /></div>' +
         '</div>',
       footerHTML: '<span class="spacer"></span><button type="button" class="btn" data-act="cancel">취소</button>' +
         '<button type="button" class="btn primary" data-act="save">저장</button>'
@@ -2238,7 +2238,79 @@
     };
   }
 
+  /* ---------------- 밝은 달력 팝업 ---------------- */
+  function openDatePicker(input) {
+    var cur = (input.value || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    var now = new Date();
+    var y = cur ? parseInt(cur[1], 10) : now.getFullYear();
+    var mIdx = cur ? (parseInt(cur[2], 10) - 1) : now.getMonth();
+    var selStr = cur ? input.value : '';
+    var todayStr = now.getFullYear() + '-' + pad2(now.getMonth() + 1) + '-' + pad2(now.getDate());
+
+    var modal = openModal({
+      title: '날짜 선택',
+      className: 'center dp-modal',
+      bodyHTML:
+        '<div class="dp-nav">' +
+          '<button type="button" class="dp-nav-btn" data-dp="prev">‹</button>' +
+          '<div class="dp-ym" id="dpYm"></div>' +
+          '<button type="button" class="dp-nav-btn" data-dp="next">›</button>' +
+        '</div>' +
+        '<div class="dp-weekdays"><span>일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span>토</span></div>' +
+        '<div class="dp-grid" id="dpGrid"></div>',
+      footerHTML:
+        '<button type="button" class="btn sm" data-dp="today">오늘</button>' +
+        '<button type="button" class="btn sm" data-dp="clear">지우기</button>' +
+        '<span class="spacer"></span>' +
+        '<button type="button" class="btn sm" data-dp="close">닫기</button>'
+    });
+
+    function applyDate(val) {
+      input.value = val;
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+      modal.close();
+    }
+
+    function draw() {
+      $('#dpYm', modal.el).textContent = y + '년 ' + (mIdx + 1) + '월';
+      var firstDow = new Date(y, mIdx, 1).getDay();
+      var lastDay = new Date(y, mIdx + 1, 0).getDate();
+      var html = '';
+      for (var i = 0; i < firstDow; i++) html += '<div class="dp-empty"></div>';
+      for (var d = 1; d <= lastDay; d++) {
+        var ds = y + '-' + pad2(mIdx + 1) + '-' + pad2(d);
+        var dow = (firstDow + d - 1) % 7;
+        var cls = 'dp-day' + (dow === 0 ? ' sun' : (dow === 6 ? ' sat' : '')) +
+          (ds === todayStr ? ' today' : '') + (ds === selStr ? ' sel' : '');
+        html += '<button type="button" class="' + cls + '" data-ds="' + ds + '">' + d + '</button>';
+      }
+      $('#dpGrid', modal.el).innerHTML = html;
+    }
+
+    modal.el.addEventListener('click', function (e) {
+      var dsBtn = e.target.closest('[data-ds]');
+      if (dsBtn) { applyDate(dsBtn.dataset.ds); return; }
+      var act = e.target.closest('[data-dp]');
+      if (!act) return;
+      var k = act.dataset.dp;
+      if (k === 'prev') { mIdx--; if (mIdx < 0) { mIdx = 11; y--; } draw(); }
+      else if (k === 'next') { mIdx++; if (mIdx > 11) { mIdx = 0; y++; } draw(); }
+      else if (k === 'today') { applyDate(todayStr); }
+      else if (k === 'clear') { applyDate(''); }
+      else if (k === 'close') { modal.close(); }
+    });
+    draw();
+  }
+
   function boot() {
+    document.addEventListener('click', function (e) {
+      var inp = e.target.closest('input[type="date"]');
+      if (!inp) return;
+      e.preventDefault();
+      inp.blur();
+      openDatePicker(inp);
+    });
     var dl = $('#locList');
     if (dl && D.locations) {
       dl.innerHTML = D.locations.map(function (l) { return '<option value="' + esc(l) + '"></option>'; }).join('');
