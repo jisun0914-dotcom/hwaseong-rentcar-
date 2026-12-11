@@ -2254,43 +2254,63 @@
       b.addEventListener('click', function () { setSubView(b.dataset.view); });
     });
 
-    // 가로 스와이프 탭 전환 (차량현황 ↔ 화성 ↔ 롯데 ↔ SK ↔ To Do)
+    // 가로 스와이프 탭 전환 (차량현황 ↔ To Do ↔ 화성 ↔ 롯데 ↔ SK)
     (function initTabSwipe() {
       var TAB_ORDER = ['vehicles', 'todo', 'hwaseong', 'lotte', 'sk'];
-      var mainEl = $('main');
-      if (!mainEl) return;
-      var sx = 0, sy = 0, st = 0, blocked = false;
-      function hasHScroll(el) {
-        while (el && el !== mainEl && el !== document.body) {
-          if (el.scrollWidth > el.clientWidth + 6) {
+      var sx = 0, sy = 0, lx = 0, ly = 0, st = 0, blocked = false, hTarget = null, startScrollL = 0;
+      function findHScroll(el) {
+        while (el && el !== document.body && el !== document.documentElement) {
+          if (el.scrollWidth > el.clientWidth + 12) {
             var ov = getComputedStyle(el).overflowX;
-            if (ov === 'auto' || ov === 'scroll') return true;
+            if (ov === 'auto' || ov === 'scroll') return el;
           }
           el = el.parentElement;
         }
-        return false;
+        return null;
       }
-      mainEl.addEventListener('touchstart', function (e) {
+      document.addEventListener('touchstart', function (e) {
         if (!e.touches || e.touches.length !== 1) { blocked = true; return; }
         var t = e.target;
-        if (t.closest('.modal-back, input, textarea, select, canvas') || hasHScroll(t)) {
+        if (t.closest('.modal-back, input, textarea, select, canvas, .topbar, .tabbar')) {
           blocked = true; return;
         }
         blocked = false;
-        sx = e.touches[0].clientX;
-        sy = e.touches[0].clientY;
+        hTarget = findHScroll(t);
+        startScrollL = hTarget ? hTarget.scrollLeft : 0;
+        sx = lx = e.touches[0].clientX;
+        sy = ly = e.touches[0].clientY;
         st = Date.now();
       }, { passive: true });
-      mainEl.addEventListener('touchend', function (e) {
-        if (blocked || !e.changedTouches || e.changedTouches.length !== 1) return;
-        var dx = e.changedTouches[0].clientX - sx;
-        var dy = e.changedTouches[0].clientY - sy;
-        if (Date.now() - st > 650) return;
-        if (Math.abs(dx) < 58 || Math.abs(dx) < Math.abs(dy) * 1.45) return;
+      document.addEventListener('touchmove', function (e) {
+        if (blocked || !e.touches || e.touches.length !== 1) return;
+        lx = e.touches[0].clientX;
+        ly = e.touches[0].clientY;
+      }, { passive: true });
+      function finishSwipe(endX, endY) {
+        if (blocked) return;
+        blocked = true;
+        var dx = endX - sx;
+        var dy = endY - sy;
+        if (Date.now() - st > 800) return;
+        if (Math.abs(dx) < 42 || Math.abs(dx) < Math.abs(dy) * 1.15) return;
+        if (hTarget) {
+          // 내부 가로 스크롤이 실제로 움직였으면 탭 전환 안 함
+          if (Math.abs(hTarget.scrollLeft - startScrollL) > 8) return;
+          var maxL = hTarget.scrollWidth - hTarget.clientWidth;
+          if (dx < 0 && hTarget.scrollLeft < maxL - 6) return;
+          if (dx > 0 && hTarget.scrollLeft > 6) return;
+        }
         var cur = TAB_ORDER.indexOf(S.tab);
         if (cur < 0) return;
         var next = dx < 0 ? cur + 1 : cur - 1;
         if (next >= 0 && next < TAB_ORDER.length) setTab(TAB_ORDER[next]);
+      }
+      document.addEventListener('touchend', function (e) {
+        if (!e.changedTouches || !e.changedTouches.length) return;
+        finishSwipe(e.changedTouches[0].clientX, e.changedTouches[0].clientY);
+      }, { passive: true });
+      document.addEventListener('touchcancel', function () {
+        finishSwipe(lx, ly);
       }, { passive: true });
     })();
 
