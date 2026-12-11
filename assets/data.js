@@ -27,7 +27,7 @@ window.HR_DATA = {
     { code: '', label: '대여중', short: '' },
     { code: 'office', label: '● 사무실', short: '●' },
     { code: 'gravel', label: '● 자갈', short: '●' },
-    { code: 'team', label: '△ 팀장', short: '△' },
+    { code: 'team', label: '▲ 팀장', short: '▲' },
     { code: 'ceo', label: '★ 대표님', short: '★' },
     { code: 'memo', label: '직접입력', short: '' }
   ],
