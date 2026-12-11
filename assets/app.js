@@ -2256,7 +2256,7 @@
 
     // 가로 스와이프 탭 전환 (차량현황 ↔ 화성 ↔ 롯데 ↔ SK ↔ To Do)
     (function initTabSwipe() {
-      var TAB_ORDER = ['vehicles', 'hwaseong', 'lotte', 'sk', 'todo'];
+      var TAB_ORDER = ['vehicles', 'todo', 'hwaseong', 'lotte', 'sk'];
       var mainEl = $('main');
       if (!mainEl) return;
       var sx = 0, sy = 0, st = 0, blocked = false;
