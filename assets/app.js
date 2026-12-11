@@ -1869,8 +1869,9 @@
 
   function captureCanvas(sheet, opts) {
     opts = opts || {};
-    var scale = opts.scale || 2;
+    var scale = opts.scale || 3;
     var clone = buildStatic(sheet, opts);
+    clone.style.zoom = '1';
     var host = document.createElement('div');
     host.className = 'capture-host';
     host.style.cssText = 'position:fixed;left:0;top:0;z-index:99997;background:#fff;width:794px;overflow:visible;';
