@@ -2045,7 +2045,34 @@
     if (kind === 'image') {
       captureAnd('image', sheet, { filename: docName(meta.title, meta.who), title: meta.text, termsUrl: termsUrl });
     } else if (kind === 'share') {
-      captureAnd('share', sheet, { filename: docName(meta.title, meta.who), title: meta.text, text: meta.text, termsUrl: termsUrl });
+      var st = stateOf(key);
+      var phone = String(st.r_phone || '').replace(/\D/g, '');
+      var shareOpts = { filename: docName(meta.title, meta.who), title: meta.text, text: meta.text, termsUrl: termsUrl };
+      var m = openModal({
+        title: '고객에게 전송하기',
+        className: 'center',
+        bodyHTML:
+          '<div class="share-hint" style="margin-bottom:12px">' +
+            (phone ? ('입력된 고객 번호 <b>' + esc(st.r_phone) + '</b>로 문자를 열거나, 카톡으로 바로 공유할 수 있어요.') : '카톡으로 바로 공유하거나, 이미지를 저장한 뒤 문자 앱을 열 수 있어요.') +
+          '</div>' +
+          '<div style="display:flex;flex-direction:column;gap:8px">' +
+            '<button type="button" class="btn primary" data-sh="sms">📱 이미지 2장 저장 후 문자 보내기' + (phone ? (' (' + esc(st.r_phone) + ')') : '') + '</button>' +
+            '<button type="button" class="btn" data-sh="native">💬 카톡 · 기타 앱으로 바로 공유</button>' +
+          '</div>',
+        footerHTML: '<span class="spacer"></span><button type="button" class="btn sm" data-sh="close">닫기</button>'
+      });
+      $('[data-sh="close"]', m.el).addEventListener('click', m.close);
+      $('[data-sh="native"]', m.el).addEventListener('click', function () {
+        m.close();
+        captureAnd('share', sheet, shareOpts);
+      });
+      $('[data-sh="sms"]', m.el).addEventListener('click', function () {
+        m.close();
+        captureAnd('image', sheet, shareOpts).then(function () {
+          var smsHref = 'sms:' + phone + (meta.text ? ('?body=' + encodeURIComponent(meta.text)) : '');
+          location.href = smsHref;
+        });
+      });
     } else if (kind === 'fax') {
       captureAnd('fax', sheet, { fax: true, filename: docName(meta.title + '_팩스', meta.who), title: '화성렌트카 팩스 전송', text: meta.text });
     }
