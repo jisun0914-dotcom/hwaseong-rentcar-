@@ -620,32 +620,6 @@ table.tax-tbl td.center { text-align: center; }
 .sk-sign-row { display: flex; align-items: center; gap: 6px; font-size: 9.5px; font-weight: 700; }
 .sk-sign-row .sig-slot { flex: 1; height: 42px; }
 
-@media screen and (max-width: 820px) {
-  .sheet:not(.capture) .lt-cols, .sheet:not(.capture) .lt-cols2,
-  .sheet:not(.capture) .lt-diag, .sheet:not(.capture) .sk-state,
-  .sheet:not(.capture) .sk-topview, .sheet:not(.capture) .sk-cols { grid-template-columns: 1fr; }
-  .sheet:not(.capture) .lt-notes { font-size: 11px; }
-  .sheet:not(.capture) .sk-notes, .sheet:not(.capture) .sk-terms { font-size: 11px; }
-  .sheet:not(.capture) .sk-sign-row { flex-wrap: wrap; }
-  .sheet:not(.capture) .sk-tbl tr, .sheet:not(.capture) .lt-tbl tr,
-  .sheet:not(.capture) .lt-cust tr, .sheet:not(.capture) .lt-ins tr,
-  .sheet:not(.capture) .lt-cdw tr, .sheet:not(.capture) .lt-special tr,
-  .sheet:not(.capture) .lt-fuel tr, .sheet:not(.capture) .lt-signs tr,
-  .sheet:not(.capture) .sk-cdw tr, .sheet:not(.capture) .sk-ins tr { display: block; border-bottom: 1px solid var(--line-soft); padding: 6px 8px; }
-  .sheet:not(.capture) .sk-tbl td, .sheet:not(.capture) .lt-tbl td,
-  .sheet:not(.capture) .lt-cust td, .sheet:not(.capture) .lt-ins td,
-  .sheet:not(.capture) .lt-cdw td, .sheet:not(.capture) .lt-signs td,
-  .sheet:not(.capture) .sk-cdw td { display: block; border: none; padding: 2px 0; }
-  .sheet:not(.capture) .sk-tbl tr.sk-lab th, .sheet:not(.capture) .sk-tbl th,
-  .sheet:not(.capture) .lt-tbl th, .sheet:not(.capture) .lt-cust th,
-  .sheet:not(.capture) .lt-ins th, .sheet:not(.capture) .lt-cdw th,
-  .sheet:not(.capture) .lt-fuel th, .sheet:not(.capture) .lt-signs th { display: block; text-align: left; border: none; background: none; padding: 0 0 2px; }
-  .sheet:not(.capture) .sk-tbl tr.sk-lab { display: none; }
-  .sheet:not(.capture) .lt-brand, .sheet:not(.capture) .sk-brand { text-align: left; }
-  .sheet:not(.capture) .lt-head, .sheet:not(.capture) .sk-head { flex-wrap: wrap; }
-  .sheet:not(.capture) .lt-title, .sheet:not(.capture) .sk-title { flex-basis: 100%; text-align: left; font-size: 17px; }
-}
-
 /* ---------- 차량보유현황 (클립보드) ---------- */
 .clip-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 8px 4px 10px; }
 .clip-legend { display: flex; gap: 12px; flex-wrap: wrap; font-size: 12.5px; color: var(--slate); font-weight: 600; }
