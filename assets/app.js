@@ -2292,14 +2292,8 @@
         var dx = endX - sx;
         var dy = endY - sy;
         if (Date.now() - st > 800) return;
-        if (Math.abs(dx) < 42 || Math.abs(dx) < Math.abs(dy) * 1.15) return;
-        if (hTarget) {
-          // 내부 가로 스크롤이 실제로 움직였으면 탭 전환 안 함
-          if (Math.abs(hTarget.scrollLeft - startScrollL) > 8) return;
-          var maxL = hTarget.scrollWidth - hTarget.clientWidth;
-          if (dx < 0 && hTarget.scrollLeft < maxL - 6) return;
-          if (dx > 0 && hTarget.scrollLeft > 6) return;
-        }
+        if (Math.abs(dx) < 36 || Math.abs(dx) <= Math.abs(dy)) return;
+        if (hTarget && Math.abs(hTarget.scrollLeft - startScrollL) > 5) return;
         var cur = TAB_ORDER.indexOf(S.tab);
         if (cur < 0) return;
         var next = dx < 0 ? cur + 1 : cur - 1;

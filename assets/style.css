@@ -78,7 +78,7 @@ a { color: var(--accent); }
 
 /* ---------- 본문 ---------- */
 main { padding-bottom: 40px; }
-.panel { display: none; }
+.panel { display: none; touch-action: pan-y; }
 .panel.active { display: block; }
 .wrap { max-width: 1160px; margin: 0 auto; padding: 14px 16px 0; }
 
@@ -263,7 +263,7 @@ table.tax-tbl th { background: #f5f4f0; font-weight: 600; text-align: center; }
 .toggle { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: var(--slate); border: 1px solid var(--line); border-radius: 9px; padding: 7px 11px; background: #fff; user-select: none; }
 .toggle input { accent-color: var(--navy); }
 
-.table-scroll { overflow: auto; border-radius: var(--radius); border: 1px solid var(--line); background: #fff; box-shadow: var(--shadow); max-height: 68vh; }
+.table-scroll { overflow: auto; touch-action: pan-x pan-y; border-radius: var(--radius); border: 1px solid var(--line); background: #fff; box-shadow: var(--shadow); max-height: 68vh; }
 table.list-tbl { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 12px; min-width: 1480px; }
 table.list-tbl thead th {
   position: sticky; top: 0; z-index: 2; background: #f3f6fa; color: #334155;
