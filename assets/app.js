@@ -1075,7 +1075,7 @@
   var BRANCH_EXTRA = ['SOS', '장기렌트'];
   var STATUS_CODES = [
     { code: '', label: '대여중', short: '', cls: '' },
-    { code: 'office', label: '○ 사무실', short: '○', cls: 'mk-office' },
+    { code: 'office', label: '● 사무실', short: '●', cls: 'mk-office' },
     { code: 'gravel', label: '● 자갈', short: '●', cls: 'mk-gravel' },
     { code: 'team', label: '△ 팀장', short: '△', cls: 'mk-team' },
     { code: 'ceo', label: '★ 대표님', short: '★', cls: 'mk-ceo' },

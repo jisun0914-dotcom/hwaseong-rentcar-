@@ -25,7 +25,7 @@ window.HR_DATA = {
   // 상태 코드 (클립보드 오른쪽 칸)
   statusCodes: [
     { code: '', label: '대여중', short: '' },
-    { code: 'office', label: '○ 사무실', short: '○' },
+    { code: 'office', label: '● 사무실', short: '●' },
     { code: 'gravel', label: '● 자갈', short: '●' },
     { code: 'team', label: '△ 팀장', short: '△' },
     { code: 'ceo', label: '★ 대표님', short: '★' },
