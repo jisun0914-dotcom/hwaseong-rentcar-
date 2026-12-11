@@ -1452,7 +1452,7 @@
       className: 'center admin-modal',
       bodyHTML:
         '<div class="admin-sec">' +
-        '<div class="admin-title">직원 목록 <span class="hint">To Do 체크표에 이 이름이 열로 표시됩니다</span></div>' +
+        '<div class="admin-title">직원 목록 <span class="hint">To Do·차량현황에서 이 이름으로 표시됩니다</span></div>' +
         '<div id="staffList" class="staff-list"><div class="hint">불러오는 중…</div></div>' +
         (admin ? ('<div class="staff-add">' +
         '<input class="ui-input" id="staffName" placeholder="직원 이름" />' +
@@ -1473,12 +1473,17 @@
     function paint(list) {
       $('#staffList', m.el).innerHTML = list.map(function (s) {
         var isMe = (me() || {}).id === s.id;
-        return '<div class="staff-row"><span class="staff-name">' + esc(s.name) + (isMe ? ' <span class="badge done">나</span>' : '') + '</span>' +
-          '<span class="badge ins">' + esc(s.role) + '</span>' +
-          (s.invite_code ? '<span class="staff-code">' + esc(s.invite_code) + '</span>' +
-            '<button type="button" class="btn sm" data-copy="' + esc(location.origin + location.pathname + '?invite=' + s.invite_code) + '">🔗 초대 링크</button>' : '') +
-          (isAdminUser() ? ('<button type="button" class="btn sm" data-edit="' + esc(s.id) + '">✏️ 이름 변경</button>' +
-          '<button type="button" class="btn sm danger" data-remove="' + esc(s.id) + '" data-name="' + esc(s.name) + '">삭제</button>') : '') + '</div>';
+        return '<div class="staff-row">' +
+          '<div class="staff-info">' +
+            '<span class="staff-name">' + esc(s.name) + (isMe ? ' <span class="badge done">나</span>' : '') + '</span>' +
+            '<span class="badge ins">' + esc(s.role) + '</span>' +
+            (s.invite_code ? '<span class="staff-code">' + esc(s.invite_code) + '</span>' : '') +
+          '</div>' +
+          '<div class="staff-acts">' +
+            (s.invite_code ? '<button type="button" class="btn sm" data-copy="' + esc(location.origin + location.pathname + '?invite=' + s.invite_code) + '">🔗 초대 링크</button>' : '') +
+            (isAdminUser() ? ('<button type="button" class="btn sm" data-edit="' + esc(s.id) + '">✏️ 이름 변경</button>' +
+            '<button type="button" class="btn sm danger" data-remove="' + esc(s.id) + '" data-name="' + esc(s.name) + '">삭제</button>') : '') +
+          '</div></div>';
       }).join('') || '<div class="hint">직원이 없습니다.</div>';
     }
 

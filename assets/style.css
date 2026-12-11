@@ -772,11 +772,12 @@ tr.todo-done .todo-text { color: var(--slate-2); text-decoration: line-through; 
 .admin-title { font-size: 13px; font-weight: 800; margin-bottom: 8px; }
 .admin-title .hint { font-weight: 500; }
 .staff-list { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; margin-bottom: 10px; max-height: 300px; overflow-y: auto; }
-.staff-row { display: flex; align-items: center; gap: 8px; padding: 9px 12px; border-bottom: 1px solid var(--line-soft); font-size: 13.5px; }
+.staff-row { display: flex; flex-direction: column; gap: 7px; padding: 10px 12px; border-bottom: 1px solid var(--line-soft); font-size: 13.5px; }
 .staff-row:last-child { border-bottom: none; }
-.staff-name { font-weight: 700; }
-.staff-code { font-size: 11px; color: var(--slate-2); font-variant-numeric: tabular-nums; }
-.staff-row .btn { margin-left: auto; }
+.staff-info { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.staff-acts { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.staff-name { font-weight: 800; color: #0f2438; white-space: nowrap; }
+.staff-code { font-size: 11.5px; color: var(--slate-2); font-family: ui-monospace, monospace; }
 .staff-add { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
 .staff-add #staffName { flex: 1 1 140px; }
 .admin-invite { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 8px; }
