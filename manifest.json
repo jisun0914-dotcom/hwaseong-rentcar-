@@ -1,0 +1,25 @@
+{
+  "name": "화성렌트카 통합업무",
+  "short_name": "화성렌트카",
+  "description": "화성렌트카 · 롯데렌터카 · SK렌터카 통합 모바일 업무 시스템",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0f2438",
+  "theme_color": "#0f2438",
+  "icons": [
+    {
+      "src": "assets/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "assets/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
