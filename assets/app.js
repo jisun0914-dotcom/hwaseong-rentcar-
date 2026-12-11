@@ -2307,7 +2307,6 @@
   /* ---------------- 모바일 큰 글씨 칸 입력 팝업 ---------------- */
   function guessFieldLabel(inp) {
     if (inp.getAttribute('aria-label')) return inp.getAttribute('aria-label');
-    if (inp.placeholder) return inp.placeholder;
     var td = inp.closest('td');
     if (td) {
       var prev = td.previousElementSibling;
@@ -2330,7 +2329,23 @@
       var b = line.querySelector('b');
       if (b) return (b.textContent || '').trim();
     }
+    if (inp.placeholder) return inp.placeholder;
     return '내용 입력';
+  }
+
+  function formatSpecialField(inp, val) {
+    var k = (inp && inp.dataset && inp.dataset.key) || '';
+    if (k === 'r_rrn' || k === 'g_rrn') {
+      var d = String(val || '').replace(/\D/g, '').slice(0, 13);
+      return d.length > 6 ? (d.slice(0, 6) + '-' + d.slice(6)) : d;
+    }
+    if (k === 'r_phone' || k === 'g_phone' || k === 'd2_phone' || k === 'd3_phone' || k === 'ins_staff_tel') {
+      var p = String(val || '').replace(/\D/g, '').slice(0, 11);
+      if (p.length > 7) return p.slice(0, 3) + '-' + p.slice(3, 7) + '-' + p.slice(7);
+      if (p.length > 3) return p.slice(0, 3) + '-' + p.slice(3);
+      return p;
+    }
+    return val;
   }
 
   function openBigFieldEditor(inp) {
@@ -2364,7 +2379,9 @@
       curIdx = i;
       inp = all[curIdx];
       if (titleEl) titleEl.textContent = guessFieldLabel(inp);
-      box.type = (inp.type === 'number' || inp.type === 'tel') ? inp.type : 'text';
+      var k = (inp.dataset && inp.dataset.key) || '';
+      box.type = (k === 'r_rrn' || k === 'g_rrn' || k.indexOf('phone') >= 0 || k.indexOf('tel') >= 0 || inp.type === 'tel') ? 'tel' : ((inp.type === 'number') ? 'number' : 'text');
+      box.placeholder = inp.placeholder || '';
       box.value = inp.value || '';
       if (prevBtn) prevBtn.disabled = (curIdx <= 0);
       if (nextBtn) nextBtn.disabled = (curIdx >= all.length - 1);
@@ -2376,7 +2393,9 @@
 
     function syncVal() {
       if (!inp) return;
-      inp.value = box.value;
+      var formatted = formatSpecialField(inp, box.value);
+      if (formatted !== box.value) box.value = formatted;
+      inp.value = formatted;
       inp.dispatchEvent(new Event('input', { bubbles: true }));
       inp.dispatchEvent(new Event('change', { bubbles: true }));
     }
