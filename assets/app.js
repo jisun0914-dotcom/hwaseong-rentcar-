@@ -2205,10 +2205,13 @@
       if (rst) { resetContract(rst.dataset.reset); return; }
     });
 
-    $('#btnContractToClaim').addEventListener('click', function () {
-      if (!S.contract.r_name && !S.contract.car_no) { toast('먼저 계약서에 임차인과 차량을 입력해 주세요'); return; }
-      contractToClaim(false);
-    });
+    var toClaimBtn = $('#btnContractToClaim');
+    if (toClaimBtn) {
+      toClaimBtn.addEventListener('click', function () {
+        if (!S.contract.r_name && !S.contract.car_no) { toast('먼저 계약서에 임차인과 차량을 입력해 주세요'); return; }
+        contractToClaim(false);
+      });
+    }
     var pullBtn = $('#btnClaimFromContract');
     if (pullBtn) {
       pullBtn.addEventListener('click', function () {
