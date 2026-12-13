@@ -496,7 +496,7 @@
     var map = {
       cl_ins: f.ins_company, cl_staff: f.ins_staff, cl_staff_tel: f.ins_staff_tel,
       cl_acc_no: f.acc_no,
-      cl_acc_date: f.acc_date || f.out_date, cl_acc_time: f.acc_time || f.out_time,
+      cl_acc_date: f.acc_date, cl_acc_time: f.acc_time,
       cl_from_date: f.out_date, cl_from_time: f.out_time,
       cl_to_date: f.in_date, cl_to_time: f.in_time,
       cl_damage_model: f.damage_model || f.car_model, cl_damage_no: f.damage_no,
@@ -522,6 +522,8 @@
       if (ph) ph.value = f.renter_phone;
     }
     if (!S.claim.cl_pct) { S.claim.cl_pct = '70'; writeField(clSheet, 'cl_pct', '70'); }
+    S.claim.cl_invoice_date = todayISO();
+    writeField(clSheet, 'cl_invoice_date', S.claim.cl_invoice_date);
     S.claimSourceNo = null;
     S.daysEdited = false;
     save(STORE.claim, S.claim);
@@ -667,8 +669,20 @@
       if (item) openQuickDetail(k, item.dataset.qid);
     });
 
-    var emailish = $('[data-q="customer"]', host);
-    emailish.addEventListener('keydown', function (e) {
+    // 입력하는 즉시 상태에 저장 — 주기적 동기화(20초)가 화면을 다시 그려도 값이 남습니다.
+    ['customer', 'phone', 'out_date', 'out_time', 'in_date', 'in_time'].forEach(function (f) {
+      var el = $('[data-q="' + f + '"]', host);
+      if (!el) return;
+      var remember = function () {
+        var st = quickState(k);
+        st[f] = (f === 'phone') ? fmtPhone(el.value) : el.value;
+      };
+      el.addEventListener('input', remember);
+      el.addEventListener('change', remember);
+    });
+
+    var nameInput = $('[data-q="customer"]', host);
+    nameInput.addEventListener('keydown', function (e) {
       if (e.key === 'Enter') { e.preventDefault(); phone.focus(); }
     });
   }
@@ -798,12 +812,17 @@
       }
       car.value = st.plate;
     }
-    $('[data-q="customer"]', host).value = st.customer || '';
-    $('[data-q="phone"]', host).value = st.phone || '';
-    $('[data-q="out_date"]', host).value = st.out_date || '';
-    $('[data-q="out_time"]', host).value = st.out_time || '';
-    $('[data-q="in_date"]', host).value = st.in_date || '';
-    $('[data-q="in_time"]', host).value = st.in_time || '';
+    var setVal = function (f, v) {
+      var el = $('[data-q="' + f + '"]', host);
+      if (!el || document.activeElement === el) return;
+      if (el.value !== (v || '')) el.value = v || '';
+    };
+    setVal('customer', st.customer);
+    setVal('phone', st.phone);
+    setVal('out_date', st.out_date);
+    setVal('out_time', st.out_time);
+    setVal('in_date', st.in_date);
+    setVal('in_time', st.in_time);
     syncQuickCar(k, host);
     renderQuickList(k);
     if (PADS[k] && host.offsetParent !== null) PADS[k].resize();
