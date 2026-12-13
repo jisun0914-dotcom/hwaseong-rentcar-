@@ -1227,6 +1227,8 @@
   }
 
   function rowToClaim(row) {
+    // 저장된 건을 불러올 때 이전 청구서의 이름·주민번호가 남지 않도록 먼저 비웁니다.
+    resetClaimDraft();
     var map = {
       cl_ins: row.insurer || '', cl_staff: row.insStaff || '', cl_acc_no: row.claimNo || '',
       cl_from_date: row.date || '', cl_from_time: row.outTime || '',
