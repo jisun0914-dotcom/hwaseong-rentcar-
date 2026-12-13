@@ -171,6 +171,14 @@
 .q-detail-sig { margin-top: 12px; border: 1px solid var(--line); border-radius: 10px; padding: 8px; text-align: center; }
 .q-detail-sig img { max-width: 100%; max-height: 120px; }
 
+/* 빠른 계약의 차량 선택 — 모바일에서 flex-basis가 높이로 잡히지 않도록 */
+.q-field select.picker {
+  flex: none; width: 100%; max-width: none;
+  border: 1px solid var(--line); border-radius: 9px; background: #fff;
+  padding: 11px 10px; font-size: 15px; font-weight: 600; height: 46px;
+}
+.q-field select.picker:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(29, 78, 216, .12); }
+
 /* 등록 직후 강조 */
 @keyframes hrflash { 0% { background: #fffbeb; } 100% { background: transparent; } }
 tr.flash td { animation: hrflash 2.4s ease-out; }
