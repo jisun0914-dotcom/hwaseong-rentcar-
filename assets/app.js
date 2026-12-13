@@ -297,11 +297,9 @@
   }
 
   function aiSetBusy(busy) {
-    var run = $('#btnAiRun');
     var cam = $('#btnAiCamera');
     var alb = $('#btnAiAlbum');
-    [run, cam, alb].forEach(function (b) { if (b) b.disabled = !!busy; });
-    if (run && !busy) run.disabled = !S.ai.images.length;
+    [cam, alb].forEach(function (b) { if (b) b.disabled = !!busy; });
   }
 
   function aiProbe() {
@@ -330,8 +328,6 @@
         '<div class="tinfo">' + esc(im.name || '사진') + '</div>' +
         '</div>';
     }).join('');
-    var run = $('#btnAiRun');
-    if (run) run.disabled = !imgs.length || S.ai.busy;
     aiBadge(S.ai.ready);
   }
 
@@ -547,11 +543,18 @@
   var QUICK_HOST = { lotte: 'quickLotte', sk: 'quickSk' };
   var PADS = {};
 
+  function nowHM() {
+    var d = new Date();
+    return pad2(d.getHours()) + ':' + pad2(d.getMinutes());
+  }
+
   function quickState(k) {
     if (!S.quick[k]) {
       S.quick[k] = {
-        customer: '', phone: '', plate: '', model: '', fuel: '',
-        out_date: todayISO(), out_time: '', in_date: '', in_time: ''
+        customer: '', plate: '', model: '', fuel: '',
+        out_date: todayISO(), out_time: nowHM(),
+        // 날짜·시간을 직접 고치기 전까지는 화면을 열 때 현재 날짜·시각으로 채워 둡니다.
+        dateAuto: true, timeAuto: true
       };
     }
     return S.quick[k];
@@ -561,20 +564,15 @@
     var c = conf(k);
     return '' +
       '<div class="card quick-card no-print">' +
-        '<div class="q-head"><strong>' + esc(c.short) + ' 빠른 계약</strong>' +
-          '<span class="q-steps">차량 → 고객 → 날짜·시간 → 서명 → 저장</span></div>' +
+        '<div class="q-head"><strong>' + esc(c.short) + ' 빠른 계약</strong></div>' +
         '<div class="q-grid">' +
           '<div class="q-field wide"><label>차량</label>' +
             '<select class="picker" data-q="car" aria-label="' + esc(c.short) + ' 차량 선택"></select>' +
             '<span class="sub" data-q="carinfo"></span></div>' +
-          '<div class="q-field"><label>고객 이름</label>' +
+          '<div class="q-field wide"><label>고객 이름</label>' +
             '<input type="text" data-q="customer" placeholder="홍길동" autocomplete="off" /></div>' +
-          '<div class="q-field"><label>연락처 <span class="sub">선택</span></label>' +
-            '<input type="tel" inputmode="tel" data-q="phone" placeholder="010-0000-0000" /></div>' +
-          '<div class="q-field"><label>인수 날짜</label><input type="date" data-q="out_date" /></div>' +
-          '<div class="q-field"><label>인수 시간</label><input type="time" data-q="out_time" /></div>' +
-          '<div class="q-field"><label>반납 날짜</label><input type="date" data-q="in_date" /></div>' +
-          '<div class="q-field"><label>반납 시간</label><input type="time" data-q="in_time" /></div>' +
+          '<div class="q-field"><label>날짜</label><input type="date" data-q="out_date" /></div>' +
+          '<div class="q-field"><label>시간</label><input type="time" data-q="out_time" /></div>' +
         '</div>' +
         '<div class="q-sign">' +
           '<div class="q-sign-head"><b>고객 서명</b><span class="sub">손가락으로 크게</span>' +
@@ -651,12 +649,6 @@
       syncQuickCar(k, host);
     });
 
-    var phone = $('[data-q="phone"]', host);
-    phone.addEventListener('input', function () {
-      var f = fmtPhone(this.value);
-      if (f !== this.value) this.value = f;
-    });
-
     var wrap = $('[data-q="wrap"]', host);
     var canvas = $('[data-q="canvas"]', host);
     PADS[k] = makePad(canvas, wrap);
@@ -676,12 +668,14 @@
     });
 
     // 입력하는 즉시 상태에 저장 — 주기적 동기화(20초)가 화면을 다시 그려도 값이 남습니다.
-    ['customer', 'phone', 'out_date', 'out_time', 'in_date', 'in_time'].forEach(function (f) {
+    ['customer', 'out_date', 'out_time'].forEach(function (f) {
       var el = $('[data-q="' + f + '"]', host);
       if (!el) return;
       var remember = function () {
         var st = quickState(k);
-        st[f] = (f === 'phone') ? fmtPhone(el.value) : el.value;
+        st[f] = el.value;
+        if (f === 'out_date') st.dateAuto = false;
+        if (f === 'out_time') st.timeAuto = false;
       };
       el.addEventListener('input', remember);
       el.addEventListener('change', remember);
@@ -689,7 +683,10 @@
 
     var nameInput = $('[data-q="customer"]', host);
     nameInput.addEventListener('keydown', function (e) {
-      if (e.key === 'Enter') { e.preventDefault(); phone.focus(); }
+      if (e.key !== 'Enter') return;
+      e.preventDefault();
+      var timeEl = $('[data-q="out_time"]', host);
+      if (timeEl) timeEl.focus(); else nameInput.blur();
     });
   }
 
@@ -807,6 +804,9 @@
       bindQuick(k, host);
     }
     var st = quickState(k);
+    // 아직 직접 고치지 않은 날짜·시간은 지금 시각으로 맞춰 둡니다(비어 보이지 않게).
+    if (st.dateAuto) st.out_date = todayISO();
+    if (st.timeAuto) st.out_time = nowHM();
     var car = $('[data-q="car"]', host);
     fillVehicleSelect(car, conf(k).branch, conf(k).short + ' 차량 선택');
     if (st.plate) {
@@ -824,11 +824,8 @@
       if (el.value !== (v || '')) el.value = v || '';
     };
     setVal('customer', st.customer);
-    setVal('phone', st.phone);
     setVal('out_date', st.out_date);
     setVal('out_time', st.out_time);
-    setVal('in_date', st.in_date);
-    setVal('in_time', st.in_time);
     syncQuickCar(k, host);
     renderQuickList(k);
     if (PADS[k] && host.offsetParent !== null) PADS[k].resize();
@@ -851,7 +848,7 @@
       return;
     }
     box.innerHTML = rows.map(function (r) {
-      var when = fmtWhen(r.out_date, r.out_time) + ' → ' + fmtWhen(r.in_date, r.in_time);
+      var when = fmtWhen(r.out_date, r.out_time);
       return '<button type="button" class="q-item" data-qid="' + esc(r.id) + '">' +
         '<span class="qi-main">' +
           '<span class="qi-name">' + esc(r.customer || '이름없음') +
@@ -870,25 +867,22 @@
     if (!host) return;
     var st = quickState(k);
     st.customer = ($('[data-q="customer"]', host).value || '').trim();
-    st.phone = fmtPhone($('[data-q="phone"]', host).value);
     st.out_date = $('[data-q="out_date"]', host).value;
     st.out_time = $('[data-q="out_time"]', host).value;
-    st.in_date = $('[data-q="in_date"]', host).value;
-    st.in_time = $('[data-q="in_time"]', host).value;
     syncQuickCar(k, host);
 
     if (!st.plate) { toast('차량을 선택해 주세요'); return; }
     if (!st.customer) { toast('고객 이름을 입력해 주세요'); $('[data-q="customer"]', host).focus(); return; }
-    if (!st.out_date) { toast('인수 날짜를 선택해 주세요'); return; }
+    if (!st.out_date) { toast('날짜를 선택해 주세요'); return; }
     var pad = PADS[k];
     var sig = pad && pad.has() ? pad.data() : '';
     if (!sig && !confirm('서명 없이 저장할까요?\\n(나중에 고객 서명을 받으려면 [저장하기] 전에 서명해 주세요)')) return;
 
+    // 연락처·반납 일시는 더 받지 않습니다(테이블 컬럼은 그대로 두고 빈값으로 저장).
     var rec = {
       branch: conf(k).branch, plate: st.plate, model: st.model || '', fuel: st.fuel || '',
-      customer: st.customer, phone: st.phone,
+      customer: st.customer,
       out_date: st.out_date, out_time: st.out_time || '',
-      in_date: st.in_date || null, in_time: st.in_time || '',
       signature: sig, created_by: myName() || ''
     };
     var local = Object.assign({ id: 'local-' + uid(), created_at: new Date().toISOString() }, rec);
@@ -919,9 +913,11 @@
 
     var plate = st.plate, who = st.customer;
     st.customer = '';
-    st.phone = '';
     $('[data-q="customer"]', host).value = '';
-    $('[data-q="phone"]', host).value = '';
+    // 다음 계약은 지금 시각으로 새로 시작합니다.
+    st.timeAuto = true;
+    st.out_time = nowHM();
+    $('[data-q="out_time"]', host).value = st.out_time;
     if (pad) pad.clear();
     toast(conf(k).short + ' 계약 저장 — ' + who + ' · ' + plate, 3200);
   }
@@ -941,9 +937,7 @@
           '<div class="k">구분</div><div>' + esc(conf(k).label) + '</div>' +
           '<div class="k">차량</div><div>' + esc([r.model, r.plate, r.fuel ? fuelLabelOf(r.fuel) : ''].filter(Boolean).join(' · ') || '—') + '</div>' +
           '<div class="k">고객</div><div>' + esc(r.customer || '—') + '</div>' +
-          '<div class="k">연락처</div><div>' + esc(r.phone || '—') + '</div>' +
-          '<div class="k">인수</div><div>' + esc(fmtWhen(r.out_date, r.out_time)) + '</div>' +
-          '<div class="k">반납</div><div>' + esc(fmtWhen(r.in_date, r.in_time)) + '</div>' +
+          '<div class="k">날짜</div><div>' + esc(fmtWhen(r.out_date, r.out_time)) + '</div>' +
           '<div class="k">저장</div><div>' + esc((r.created_at || '').replace('T', ' ').slice(0, 16)) +
             (r.created_by ? ' · ' + esc(r.created_by) : '') + '</div>' +
         '</div>' +
@@ -2714,8 +2708,6 @@
         this.value = '';
       });
     });
-    var runBtn = $('#btnAiRun');
-    if (runBtn) runBtn.addEventListener('click', function () { aiRun(); });
     var againBtn = $('#btnAiAgain');
     if (againBtn) {
       againBtn.addEventListener('click', function () {

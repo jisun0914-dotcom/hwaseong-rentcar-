@@ -3,7 +3,7 @@
 ㈜화성렌트카 사무실 업무용 웹앱. 휴대폰과 PC에서 같은 주소로 열어 씁니다.
 
 - **화성** : ① 계약서 사진 촬영·업로드 → ② AI 인식 → ③ 보험청구서·세금계산서 자동 채움 → ④ 보험보증 리스트 저장
-- **롯데 / SK** : ① 차량 선택 → ② 고객 이름 → ③ 인수·반납 날짜/시간 → ④ 큰 서명 패드 → ⑤ 저장 + 최근 내역
+- **롯데 / SK** : ① 차량 선택 → ② 고객 이름 → ③ 날짜·시간 → ④ 큰 서명 패드 → ⑤ 저장 + 최근 내역
 - **차량현황** : 사무실 클립보드와 같은 3열 표 (화성 26 / 롯데 19 / SK 27 + SOS·장기렌트)
 - **To Do** : 한 줄 할 일 + 직원별 체크표 (Supabase로 직원 간 공유)
 - **관리자** : 직원 추가·이름 변경·초대 링크·삭제
@@ -39,7 +39,7 @@
 **AI 인식 함수 · 롯데·SK 빠른 계약 — 프로젝트 `ppiidimdbncxfkdbivzc`**
 
 - `ocr-rentcar-contract` (Edge Function) — 사진 → 청구서 필드 JSON. `GEMINI_API_KEY` 시크릿 사용
-- `rentcar_quick_contracts` — 롯데·SK 계약 저장 (차량·고객·인수/반납 날짜·시간·서명 PNG)
+- `rentcar_quick_contracts` — 롯데·SK 계약 저장 (차량·고객·날짜·시간·서명 PNG)
 
 두 프로젝트 모두 RLS 켜짐 + `anon, authenticated` 허용 정책이라 로그인 없이 동작합니다.
 사무실 내부용 구성이라, 외부 공개가 걱정되면 Supabase Auth 도입 후 정책을 좁히면 됩니다.
@@ -67,4 +67,4 @@ git push origin HEAD:main
 git push origin HEAD:gh-pages
 ```
 
-주소: `https://jisun0914-dotcom.github.io/hwaseong-rentcar-/` — 휴대폰 캐시 때문에 `?v=20261214-6` 같은 버전 쿼리를 붙여 안내합니다.
+주소: `https://jisun0914-dotcom.github.io/hwaseong-rentcar-/` — 휴대폰 캐시 때문에 `?v=20261214-7` 같은 버전 쿼리를 붙여 안내합니다.
