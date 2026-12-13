@@ -1,38 +1,46 @@
 /* ============================================================
    Supabase 데이터 계층 (REST) — 실패하면 앱은 localStorage로 계속 동작
-   테이블: rentcar_staff / rentcar_todos / rentcar_vehicles / rentcar_insurance_list
+   · 본 데이터: rentcar_staff / rentcar_todos / rentcar_vehicles / rentcar_insurance_list
+   · AI 인식 함수 · 롯데·SK 빠른 계약(rentcar_quick_contracts): 지선님 계정 프로젝트
+     (HR_CONFIG.AI_URL / AI_KEY — 비밀 키가 아닌 공개(publishable) 키만 들어갑니다)
    ============================================================ */
 window.HR_DB = (function () {
   var cfg = window.HR_CONFIG || {};
   var base = String(cfg.SUPABASE_URL || '').replace(/\/+$/, '');
   var key = cfg.SUPABASE_KEY || '';
+  var aiBase = String(cfg.AI_URL || cfg.SUPABASE_URL || '').replace(/\/+$/, '');
+  var aiKey = cfg.AI_KEY || cfg.SUPABASE_KEY || '';
   var enabled = !!(base && key);
+  var aiEnabled = !!(aiBase && aiKey);
   var lastError = null;
 
-  function headers(extra) {
+  function headers(k, extra) {
     var o = {
-      apikey: key,
-      Authorization: 'Bearer ' + key,
+      apikey: k,
+      Authorization: 'Bearer ' + k,
       'Content-Type': 'application/json',
       Accept: 'application/json'
     };
-    Object.keys(extra || {}).forEach(function (k) { o[k] = extra[k]; });
+    Object.keys(extra || {}).forEach(function (name) { o[name] = extra[name]; });
     return o;
   }
 
-  function call(path, opts) {
-    if (!enabled) return Promise.reject(new Error('DB 미설정'));
+  function request(root, authKey, path, opts) {
+    if (!root || !authKey) return Promise.reject(new Error('DB 미설정'));
     opts = opts || {};
-    return fetch(base + '/rest/v1/' + path, {
+    return fetch(root + '/rest/v1/' + path, {
       method: opts.method || 'GET',
-      headers: headers(opts.headers),
+      headers: headers(authKey, opts.headers),
       body: opts.body == null ? undefined : JSON.stringify(opts.body),
       cache: 'no-store'
     }).then(function (res) {
       if (!res.ok) {
         return res.text().then(function (t) {
           lastError = res.status + ' ' + t;
-          throw new Error(lastError);
+          var err = new Error(lastError);
+          err.status = res.status;
+          err.body = t;
+          throw err;
         });
       }
       if (res.status === 204) return null;
@@ -43,10 +51,14 @@ window.HR_DB = (function () {
     });
   }
 
+  function call(path, opts) { return request(base, key, path, opts); }
+  function aiCall(path, opts) { return request(aiBase, aiKey, path, opts); }
+
   function q(v) { return encodeURIComponent(v); }
 
   var API = {
     enabled: enabled,
+    aiEnabled: aiEnabled,
     error: function () { return lastError; },
 
     /* ---- 직원 ---- */
@@ -126,9 +138,30 @@ window.HR_DB = (function () {
         method: 'POST', headers: { Prefer: 'return=representation' }, body: [row]
       }).then(function (rows) { return rows && rows[0]; });
     },
+    insuranceUpdate: function (id, patch) {
+      return call('rentcar_insurance_list?id=eq.' + q(id), {
+        method: 'PATCH', headers: { Prefer: 'return=representation' }, body: patch
+      }).then(function (rows) { return rows && rows[0]; });
+    },
+    insuranceDelete: function (id) {
+      return call('rentcar_insurance_list?id=eq.' + q(id), { method: 'DELETE' });
+    },
     insuranceMaxNo: function (monthKey) {
       return call('rentcar_insurance_list?select=row_no&month_key=eq.' + q(monthKey) + '&order=row_no.desc&limit=1')
         .then(function (rows) { return rows && rows[0] ? rows[0].row_no : 0; });
+    },
+
+    /* ---- 롯데·SK 빠른 계약 (rentcar_quick_contracts) ---- */
+    quickList: function () {
+      return aiCall('rentcar_quick_contracts?select=*&order=created_at.desc&limit=120');
+    },
+    quickAdd: function (rec) {
+      return aiCall('rentcar_quick_contracts', {
+        method: 'POST', headers: { Prefer: 'return=representation' }, body: [rec]
+      }).then(function (rows) { return rows && rows[0]; });
+    },
+    quickDelete: function (id) {
+      return aiCall('rentcar_quick_contracts?id=eq.' + q(id), { method: 'DELETE' });
     }
   };
 

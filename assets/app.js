@@ -10,31 +10,30 @@
   var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
 
   var STORE = {
-    contract: 'hr_contract_hw4',
-    lotte: 'hr_contract_lotte4',
-    sk: 'hr_contract_sk4',
     claim: 'hr_claim_v4',
     rows: 'hr_rows_v4',
-    sigs: 'hr_sigs_v4',
-    marksHw: 'hr_marks_hw4',
-    marksLotte: 'hr_marks_lotte4',
-    marksSk: 'hr_marks_sk4',
     veh: 'hr_vehicles_v4',
     todo: 'hr_todo_v4',
-    staff: 'hr_staff_v4'
+    staff: 'hr_staff_v4',
+    quickLocal: 'hr_quick_local_v1',
+    vehRows: 'hr_veh_rows_v1'
   };
 
   var S = {
-    contract: {}, lotte: {}, sk: {},
-    claim: {}, rows: [], sigs: {}, marks: [],
+    claim: {}, claimSourceNo: null, rows: [],
     filters: { q: '', month: '', insurer: '', unpaid: false },
-    claimSourceNo: null,
-    tab: 'vehicles', company: 'hwaseong', subview: 'contract',
-    periodEdited: false, daysEdited: false,
+    tab: 'vehicles', company: 'hwaseong', subview: 'ai',
+    daysEdited: false, flashNo: null,
     veh: {}, vehFilter: { q: '', g: '', st: '' },
-    todos: [], staff: []
+    todos: [], staff: [],
+    vehRows: [],
+    quick: {},                        // 롯데·SK 작성 중인 입력값
+    quickRows: { lotte: [], sk: [] }, // 최근 저장 내역
+    quickDb: null,                    // null 확인중 / true 서버 / false 기기
+    ai: { images: [], fields: null, note: '', conf: 0, busy: false, ready: null }
   };
 
+  /* ---------------- 유틸 ---------------- */
   /* ---------------- 유틸 ---------------- */
   function esc(v) {
     return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) {
@@ -85,37 +84,12 @@
 
   /* ---------------- 사업체 정의 ---------------- */
   var COMPANIES = {
-    hwaseong: {
-      label: '화성 본사', short: '화성', panel: 'panel-hwaseong',
-      sheetSel: '#contractSheet', stateKey: 'contract', store: STORE.contract,
-      marksStore: STORE.marksHw, sigKey: 'hw', groups: ['화성'],
-      picker: '#vehiclePicker', fuelChip: '#fuelChip'
-    },
-    lotte: {
-      label: '롯데렌터카', short: '롯데', panel: 'panel-lotte',
-      sheetSel: '#lotteSheet', stateKey: 'lotte', store: STORE.lotte,
-      marksStore: STORE.marksLotte, sigKey: 'lt', groups: ['롯데'],
-      picker: '#vehiclePickerLotte', fuelChip: '#fuelChipLotte'
-    },
-    sk: {
-      label: 'SK렌터카', short: 'SK', panel: 'panel-sk',
-      sheetSel: '#skSheet', stateKey: 'sk', store: STORE.sk,
-      marksStore: STORE.marksSk, sigKey: 'sk', groups: ['SK'],
-      picker: '#vehiclePickerSk', fuelChip: '#fuelChipSk'
-    }
+    hwaseong: { label: '화성 본사', short: '화성', panel: 'panel-hwaseong', branch: '화성' },
+    lotte: { label: '롯데렌터카', short: '롯데', panel: 'panel-lotte', branch: '롯데' },
+    sk: { label: 'SK렌터카', short: 'SK', panel: 'panel-sk', branch: 'SK' }
   };
-  var SIG_LABELS = {
-    renter: '임차인(고객) 서명', state: '차량상태·유류량 확인', guarantor: '연대보증인 서명',
-    driver2: '제2운전자(공동임차인)', driver3: '제3운전자', return: '반납 서명',
-    cdw1: 'CDW 확인 · 완전자차', cdw2: 'CDW 확인 · 일반자차', cdw3: 'CDW 확인 · 미가입'
-  };
-  var SIG_DEFAULT = ['renter', 'state'];
 
-  function conf(key) { return COMPANIES[key || S.company]; }
-  function sheetOf(key) { return $(conf(key).sheetSel); }
-  function stateOf(key) { return S[conf(key).stateKey]; }
-  function sigId(key, role) { return conf(key).sigKey + ':' + role; }
-
+  function conf(key) { return COMPANIES[key || S.company] || COMPANIES.hwaseong; }
   /* ---------------- 탭 ---------------- */
   function fitSheets() {
     $$('.sheet').forEach(function (s) {
@@ -137,7 +111,8 @@
     });
     if (COMPANIES[name]) {
       S.company = name;
-      refreshCompanyUI();
+      if (name === 'hwaseong') refreshClaimTools();
+      else renderQuick(name);
     }
     if (name === 'vehicles') renderVehicles();
     if (name === 'todo') renderTodo();
@@ -154,6 +129,7 @@
     $$('.subview').forEach(function (v) { v.classList.toggle('active', v.id === 'view-' + view); });
     $$('#hwSubTabs button').forEach(function (b) { b.classList.toggle('on', b.dataset.view === view); });
     if (view === 'list') renderAll();
+    if (view === 'claim') aiFlowStep(3);
     fitSheets();
     if (location.hash.indexOf('#hwaseong') === 0 && S.tab === 'hwaseong') {
       try { history.replaceState(null, '', '#hwaseong/' + view); } catch (e) { }
@@ -199,96 +175,45 @@
   }
 
   /* ============================================================
-     계약서 (화성 / 롯데 / SK)
+     차량 목록 — rentcar_vehicles(DB) → 없으면 기준 데이터(data.js)
      ============================================================ */
-  function buildPicker(key) {
-    var c = conf(key);
-    var sel = $(c.picker);
+  function fuelOfPlate(plate) {
+    var hit = (D.vehicles || []).find(function (v) { return v.plate === plate; });
+    return hit ? (hit.fuel || '') : '';
+  }
+  function fuelLabelOf(f) { return f ? (D.fuelLabels[f] || f) : ''; }
+
+  function vehicleList(branch) {
+    var fromDb = (S.vehRows || []).filter(function (r) { return r.branch === branch; });
+    var list = fromDb.length
+      ? fromDb.map(function (r) {
+          var plate = r.plate || r.id || '';
+          return { model: r.model || '', plate: plate, fuel: fuelOfPlate(plate) };
+        })
+      : (D.vehicles || []).filter(function (v) { return v.g === branch; }).map(function (v) {
+          return { model: v.model, plate: v.plate, fuel: v.fuel || '' };
+        });
+    return list.slice().sort(function (a, b) {
+      return String(a.model || '').localeCompare(String(b.model || ''), 'ko', { numeric: true });
+    });
+  }
+
+  function fillVehicleSelect(sel, branch, placeholder) {
     if (!sel) return;
-    var groups = {};
-    D.vehicles.forEach(function (v, i) {
-      if (c.groups.indexOf(v.g) < 0) return;
-      (groups[v.g] = groups[v.g] || []).push({ v: v, i: i });
+    var keep = sel.value;
+    var list = vehicleList(branch);
+    var html = ['<option value="">' + esc(placeholder || '차량을 선택하세요') + '</option>'];
+    list.forEach(function (v) {
+      var label = (v.model ? v.model + ' · ' : '') + v.plate + (v.fuel ? ' (' + fuelLabelOf(v.fuel) + ')' : '');
+      html.push('<option value="' + esc(v.plate) + '">' + esc(label) + '</option>');
     });
-    sel.innerHTML = '<option value="">차량을 선택하세요</option>';
-    Object.keys(groups).forEach(function (g) {
-      var og = document.createElement('optgroup');
-      og.label = g + ' (' + groups[g].length + '대)';
-      groups[g].forEach(function (it) {
-        var o = document.createElement('option');
-        o.value = String(it.i);
-        o.textContent = it.v.model + ' · ' + it.v.plate + (it.v.note ? ' · ' + it.v.note : '');
-        og.appendChild(o);
-      });
-      sel.appendChild(og);
-    });
-    var direct = document.createElement('option');
-    direct.value = 'direct';
-    direct.textContent = '✎ 직접 입력 (목록에 없는 차량)';
-    sel.appendChild(direct);
-
-    var st = stateOf(key);
-    var idx = D.vehicles.findIndex(function (v) { return v.plate === st.car_no && c.groups.indexOf(v.g) >= 0; });
-    sel.value = idx >= 0 ? String(idx) : (st.car_no ? 'direct' : '');
+    html.push('<option value="__direct">✎ 직접 입력</option>');
+    sel.innerHTML = html.join('');
+    if (keep && Array.prototype.some.call(sel.options, function (o) { return o.value === keep; })) sel.value = keep;
   }
 
-  function fuelKeyOf(code) {
-    if (code === 'G' || code === 'HY') return 'fuel_g';
-    if (code === 'D') return 'fuel_d';
-    if (code === 'E') return 'fuel_e';
-    if (code === 'L') return 'fuel_l';
-    return '';
-  }
-  function fuelLabelOf(key) {
-    var sheet = sheetOf(key);
-    if (key === 'hwaseong') {
-      var map = { fuel_g: '휘발유(G)', fuel_d: '경유(D)', fuel_e: '전기(E)', fuel_l: 'LPG(L)' };
-      var on = [];
-      Object.keys(map).forEach(function (k) {
-        var el = $('[data-key="' + k + '"]', sheet);
-        if (el && el.checked) on.push(map[k]);
-      });
-      return on.length ? on.join(' · ') : '—';
-    }
-    var f = $('[data-key="fuel"]', sheet);
-    return (f && f.value) ? f.value : '—';
-  }
-  function syncFuelChip(key) {
-    key = key || S.company;
-    var el = $(conf(key).fuelChip);
-    if (el) el.textContent = '유종 ' + fuelLabelOf(key);
-  }
-
-  function applyVehicle(key, idx) {
-    var v = D.vehicles[idx];
-    if (!v) return;
-    var sheet = sheetOf(key), st = stateOf(key);
-    var model = v.model.replace(' 하이브리드', '');
-    st.car_model = model;
-    st.car_no = v.plate;
-    writeField(sheet, 'car_model', model);
-    writeField(sheet, 'car_no', v.plate);
-    if (key === 'hwaseong') {
-      ['fuel_g', 'fuel_d', 'fuel_e', 'fuel_l'].forEach(function (k) {
-        var el = $('[data-key="' + k + '"]', sheet);
-        if (el) el.checked = false;
-        st[k] = false;
-      });
-      var fk = fuelKeyOf(v.fuel);
-      if (fk) {
-        var fel = $('[data-key="' + fk + '"]', sheet);
-        if (fel) fel.checked = true;
-        st[fk] = true;
-      }
-      contractToClaim(true);
-    } else {
-      var label = v.fuel ? (D.fuelLabels[v.fuel] || '') : '';
-      st.fuel = label;
-      writeField(sheet, 'fuel', label);
-    }
-    save(conf(key).store, st);
-    syncFuelChip(key);
-    toast(v.model + ' ' + v.plate + ' 선택');
+  function findVehicle(branch, plate) {
+    return vehicleList(branch).find(function (v) { return v.plate === plate; }) || null;
   }
 
   function diffParts(aDate, aTime, bDate, bTime) {
@@ -306,182 +231,741 @@
     if (p.hours) s += ' ' + p.hours + '시간';
     return (p.negative ? '-' : '') + s;
   }
-  function syncPeriod(key) {
-    key = key || S.company;
-    var sheet = sheetOf(key);
-    var p = diffParts(
-      ($('[data-key="out_date"]', sheet) || {}).value, ($('[data-key="out_time"]', sheet) || {}).value,
-      ($('[data-key="in_date"]', sheet) || {}).value, ($('[data-key="in_time"]', sheet) || {}).value
-    );
-    if (p && !S.periodEdited) {
-      var txt = periodText(p);
-      writeField(sheet, 'total_period', txt);
-      stateOf(key).total_period = txt;
-    }
+  function fmtPhone(v) {
+    var d = String(v || '').replace(/\D/g, '').slice(0, 11);
+    if (d.length > 7) return d.slice(0, 3) + '-' + d.slice(3, 7) + '-' + d.slice(7);
+    if (d.length > 3) return d.slice(0, 3) + '-' + d.slice(3);
+    return d;
+  }
+  function fmtWhen(date, time) {
+    if (!date) return '—';
+    var p = String(date).split('-');
+    var s = p.length === 3 ? Number(p[1]) + '. ' + Number(p[2]) + '.' : date;
+    return time ? s + ' ' + time : s;
   }
 
-  function mirrorRenter(k) {
-    if (S.company !== 'hwaseong') return;
-    var pairs = { r_name: 's_name', r_rrn: 's_rrn', r_addr: 's_addr' };
-    if (pairs[k]) {
-      writeField(sheetOf('hwaseong'), pairs[k], S.contract[k] || '');
-      S.contract[pairs[k]] = S.contract[k] || '';
-    }
+  /* ============================================================
+     ① 화성 — 계약서 사진 AI 인식 (보험청구서 자동 채움)
+     ============================================================ */
+  var AI_MAX_IMAGES = 3;
+
+  var AI_STEPS = {
+    renter_name: '임차인', renter_rrn: '주민번호', renter_phone: '연락처', renter_addr: '주소',
+    renter_lic: '면허번호', car_model: '차종', car_no: '차량번호',
+    out_date: '출발 날짜', out_time: '출발 시간', in_date: '반납 날짜', in_time: '반납 시간',
+    total_period: '사용기간', acc_no: '사고접수', acc_date: '사고 날짜', acc_time: '사고 시간',
+    ins_company: '보험사', ins_staff: '보험 담당', ins_staff_tel: '담당 연락처',
+    damage_model: '피해차종', damage_no: '피해차량', garage: '정비공장',
+    garage_staff: '정비 담당', garage_tel: '정비 연락처', daily_rate: '적용요금', memo: '메모'
+  };
+
+  function aiFunctionUrl() {
+    var cfg = window.HR_CONFIG || {};
+    var root = String(cfg.AI_URL || cfg.SUPABASE_URL || '').replace(/\/+$/, '');
+    return root + '/functions/v1/ocr-rentcar-contract';
+  }
+  function aiKey() {
+    var cfg = window.HR_CONFIG || {};
+    return cfg.AI_KEY || cfg.SUPABASE_KEY || '';
   }
 
-  function onContractChange(k) {
-    var key = S.company;
-    if (k === 'total_period') S.periodEdited = true;
-    if (k.indexOf('r_') === 0) mirrorRenter(k);
-    if (k.indexOf('fuel_') === 0 || k === 'fuel') syncFuelChip(key);
-    if (['out_date', 'out_time', 'in_date', 'in_time'].indexOf(k) >= 0) {
-      S.periodEdited = false;
-      syncPeriod(key);
-      save(conf(key).store, stateOf(key));
-    }
-    if (k === 'car_model' || k === 'car_no') {
-      var sel = $(conf(key).picker);
-      var plate = stateOf(key).car_no;
-      var match = D.vehicles.findIndex(function (v) { return v.plate === plate && conf(key).groups.indexOf(v.g) >= 0; });
-      if (sel) sel.value = match >= 0 ? String(match) : (plate ? 'direct' : '');
-    }
-    if (key === 'hwaseong') contractToClaim(true);
-  }
-
-  function renderSigs(key) {
-    key = key || S.company;
-    var sheet = sheetOf(key);
-    if (!sheet) return;
-    $$('.sig-slot[data-sig]', sheet).forEach(function (slot) {
-      var img = $('.sig-img', slot);
-      if (!img) return;
-      var data = S.sigs[sigId(key, slot.dataset.sig)];
-      if (data) { img.src = data; slot.classList.add('has-sig'); }
-      else { img.removeAttribute('src'); slot.classList.remove('has-sig'); }
+  function aiFlowStep(step) {
+    var host = $('#aiFlow');
+    if (!host) return;
+    $$('.fc', host).forEach(function (c) {
+      var n = Number(c.dataset.step);
+      c.classList.toggle('on', n === step);
+      c.classList.toggle('done', n < step);
     });
   }
 
-  function renderMarks(key) {
-    key = key || S.company;
-    var sheet = sheetOf(key);
-    if (!sheet) return;
-    var holder = $('.lt-marks, #carMarks, .sk-marks', sheet);
-    if (!holder) return;
-    holder.innerHTML = '';
-    S.marks.forEach(function (m) {
-      var g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
-      g.setAttribute('stroke', '#dc2626');
-      g.setAttribute('stroke-width', '2');
-      g.setAttribute('stroke-linecap', 'round');
-      [[-4, -4, 4, 4], [4, -4, -4, 4]].forEach(function (c) {
-        var l = document.createElementNS('http://www.w3.org/2000/svg', 'line');
-        l.setAttribute('x1', m.x + c[0]); l.setAttribute('y1', m.y + c[1]);
-        l.setAttribute('x2', m.x + c[2]); l.setAttribute('y2', m.y + c[3]);
-        g.appendChild(l);
+  function aiBadge(ok) {
+    var el = $('#aiServerState');
+    if (!el) return;
+    el.classList.remove('ok', 'warn');
+    if (ok === null) { el.textContent = '연결 확인 중'; return; }
+    if (ok) { el.classList.add('ok'); el.textContent = 'AI 인식 준비됨'; }
+    else { el.classList.add('warn'); el.textContent = 'AI 연결 안 됨'; }
+  }
+
+  function aiSetStatus(kind, text) {
+    var el = $('#aiStatus');
+    if (!el) return;
+    el.hidden = !text;
+    el.className = 'scan-status' + (kind ? ' ' + kind : '');
+    el.textContent = text || '';
+  }
+
+  function aiSetBusy(busy) {
+    var run = $('#btnAiRun');
+    var cam = $('#btnAiCamera');
+    var alb = $('#btnAiAlbum');
+    [run, cam, alb].forEach(function (b) { if (b) b.disabled = !!busy; });
+    if (run && !busy) run.disabled = !S.ai.images.length;
+  }
+
+  function aiProbe() {
+    if (!aiKey()) { S.ai.ready = false; aiBadge(false); return; }
+    fetch(aiFunctionUrl(), { method: 'OPTIONS', headers: { apikey: aiKey(), Authorization: 'Bearer ' + aiKey() } }).then(function (res) {
+      S.ai.ready = res.ok || res.status === 204 || res.status === 200;
+      aiBadge(S.ai.ready);
+    }).catch(function () {
+      S.ai.ready = false;
+      aiBadge(false);
+    });
+  }
+
+  function aiRenderThumbs() {
+    var box = $('#aiThumbs');
+    var empty = $('#aiEmpty');
+    if (!box) return;
+    var imgs = S.ai.images;
+    if (empty) empty.hidden = imgs.length > 0;
+    box.hidden = !imgs.length;
+    box.innerHTML = imgs.map(function (im, i) {
+      return '<div class="thumb">' +
+        '<span class="tno">' + (i + 1) + '</span>' +
+        '<button type="button" class="del" data-ai-del="' + i + '" aria-label="사진 빼기">✕</button>' +
+        '<img src="' + im.dataUrl + '" alt="계약서 사진 ' + (i + 1) + '" />' +
+        '<div class="tinfo">' + esc(im.name || '사진') + '</div>' +
+        '</div>';
+    }).join('');
+    var run = $('#btnAiRun');
+    if (run) run.disabled = !imgs.length || S.ai.busy;
+    aiBadge(S.ai.ready);
+  }
+
+  function aiReadFile(file) {
+    return new Promise(function (resolve) {
+      try {
+        var url = URL.createObjectURL(file);
+        var img = new Image();
+        img.onload = function () {
+          var max = 1500;
+          var scale = Math.min(1, max / Math.max(img.width || 1, img.height || 1));
+          var w = Math.max(1, Math.round(img.width * scale));
+          var h = Math.max(1, Math.round(img.height * scale));
+          var cv = document.createElement('canvas');
+          cv.width = w; cv.height = h;
+          var ctx = cv.getContext('2d');
+          ctx.fillStyle = '#fff';
+          ctx.fillRect(0, 0, w, h);
+          ctx.drawImage(img, 0, 0, w, h);
+          try { URL.revokeObjectURL(url); } catch (e) { }
+          resolve({ dataUrl: cv.toDataURL('image/jpeg', 0.86), name: file.name || '사진', w: w, h: h });
+        };
+        img.onerror = function () {
+          try { URL.revokeObjectURL(url); } catch (e) { }
+          resolve(null);
+        };
+        img.src = url;
+      } catch (e) { resolve(null); }
+    });
+  }
+
+  function aiAddFiles(files) {
+    var list = Array.prototype.slice.call(files || []);
+    if (!list.length) return;
+    var room = AI_MAX_IMAGES - S.ai.images.length;
+    if (room <= 0) { toast('사진은 최대 ' + AI_MAX_IMAGES + '장까지 올릴 수 있어요'); return; }
+    list = list.slice(0, room);
+    aiSetStatus('busy', '사진을 준비하고 있어요…');
+    Promise.all(list.map(aiReadFile)).then(function (imgs) {
+      imgs.forEach(function (im) { if (im) S.ai.images.push(im); });
+      aiRenderThumbs();
+      if (!S.ai.images.length) { aiSetStatus('err', '사진을 읽지 못했습니다. 다시 찍어 주세요.'); return; }
+      aiRun();
+    });
+  }
+
+  function aiRun() {
+    if (S.ai.busy) return;
+    if (!S.ai.images.length) { toast('사진을 먼저 올려 주세요'); return; }
+    S.ai.busy = true;
+    aiSetBusy(true);
+    aiFlowStep(2);
+    aiSetStatus('busy', 'AI가 계약서를 읽고 있어요… (5~15초)');
+    fetch(aiFunctionUrl(), {
+      method: 'POST',
+      headers: {
+        apikey: aiKey(),
+        Authorization: 'Bearer ' + aiKey(),
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        images: S.ai.images.map(function (im) { return { dataUrl: im.dataUrl, mimeType: 'image/jpeg' }; }),
+        branch: '화성'
+      })
+    }).then(function (res) {
+      return res.text().then(function (t) {
+        var data = null;
+        try { data = JSON.parse(t); } catch (e) { }
+        if (!res.ok || !data || data.ok !== true) {
+          var msg = (data && (data.error || data.message)) || ('HTTP ' + res.status);
+          if (res.status === 404) msg = 'AI 인식 서버가 아직 연결되지 않았습니다.';
+          else if (res.status === 401 || res.status === 403) msg = 'AI 인식 서버 연결 키가 맞지 않습니다.';
+          var err = new Error(msg);
+          err.status = res.status;
+          throw err;
+        }
+        return data;
       });
-      holder.appendChild(g);
+    }).then(function (data) {
+      S.ai.ready = true;
+      aiBadge(true);
+      S.ai.fields = data.fields || {};
+      S.ai.note = data.note || '';
+      S.ai.conf = Number(data.confidence) || 0;
+      aiRenderResult();
+      aiSetStatus('ok', '인식 완료 — 아래 결과를 확인하고 청구서로 보내 주세요.');
+    }).catch(function (err) {
+      console.error('AI 인식 실패', err);
+      var msg = err && err.message ? err.message : '알 수 없는 오류';
+      if (err && (err.status === 404 || err.name === 'TypeError')) {
+        S.ai.ready = false;
+        aiBadge(false);
+      }
+      aiSetStatus('err', '인식하지 못했습니다 — ' + msg);
+    }).then(function () {
+      S.ai.busy = false;
+      aiSetBusy(false);
     });
   }
 
-  function bindSheet(key) {
-    var c = conf(key);
-    var sheet = sheetOf(key);
-    bindScope(sheet, S[c.stateKey], c.store, onContractChange);
+  function aiDays() {
+    var f = S.ai.fields || {};
+    return diffParts(f.out_date, f.out_time, f.in_date, f.in_time);
+  }
 
-    $$('.sig-slot', sheet).forEach(function (slot) {
-      var open = function () { openSignaturePad(key, [slot.dataset.sig]); };
-      slot.addEventListener('click', open);
-      slot.addEventListener('keydown', function (e) {
-        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); }
-      });
+  function aiRatePreview() {
+    var hint = $('#aiRateHint');
+    if (!hint) return;
+    var rate = num($('#aiRate') ? $('#aiRate').value : 0) || num((S.ai.fields || {}).daily_rate);
+    var p = aiDays();
+    var days = p ? p.days : 0;
+    if (!rate || !days) {
+      hint.textContent = '청구금액 = (적용요금 × 일수 + 시간추가요금) × 적용비율(70%)';
+      return;
+    }
+    var hours = p.hours || 0;
+    var extra = hours ? Math.round(rate / 24 * hours) : 0;
+    var gross = rate * days + extra;
+    hint.textContent = days + '일' + (hours ? ' ' + hours + '시간' : '') + ' · ' + won(gross) + '원의 70% = '
+      + won(Math.round(gross * 0.7)) + '원 (시간추가요금은 청구서에서 조정)';
+  }
+
+  function aiRenderResult() {
+    var card = $('#aiResult');
+    if (!card) return;
+    var f = S.ai.fields || {};
+    card.hidden = false;
+    $('#aiConf').textContent = S.ai.conf ? Math.round(S.ai.conf * 100) + '% 일치' : '';
+    var note = $('#aiNote');
+    if (note) {
+      note.hidden = !S.ai.note;
+      note.textContent = S.ai.note || '';
+    }
+    var order = Object.keys(AI_STEPS);
+    var items = order.filter(function (k) { return f[k]; }).map(function (k) {
+      var v = f[k];
+      if (k === 'daily_rate') v = won(v) + '원';
+      return '<div class="ar-item"><div class="k">' + esc(AI_STEPS[k]) + '</div>' +
+        '<div class="v">' + esc(v) + '</div></div>';
     });
+    $('#aiFields').innerHTML = items.length
+      ? items.join('')
+      : '<div class="ar-item"><div class="k">인식 결과</div><div class="v">읽어낸 값이 없습니다 — 사진을 다시 찍어 주세요</div></div>';
+    var miss = order.filter(function (k) { return !f[k] && AI_STEPS[k]; }).map(function (k) { return AI_STEPS[k]; });
+    var mEl = $('#aiMissing');
+    if (mEl) {
+      mEl.hidden = !miss.length;
+      mEl.textContent = miss.length ? '사진에서 못 읽은 항목(청구서에서 직접 채우세요): ' + miss.join(' · ') : '';
+    }
+    var rate = $('#aiRate');
+    if (rate) rate.value = f.daily_rate ? String(f.daily_rate) : '';
+    aiRatePreview();
+    card.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }
 
-    var svg = $('svg.car-svg, .sk-top-svg', sheet);
-    if (svg) {
-      svg.addEventListener('click', function (e) {
-        var rect = this.getBoundingClientRect();
-        var vb = this.viewBox && this.viewBox.baseVal;
-        if (!rect.width || !vb || !vb.width) return;
-        var x = Math.round(((e.clientX - rect.left) / rect.width) * vb.width);
-        var y = Math.round(((e.clientY - rect.top) / rect.height) * vb.height);
-        var hit = S.marks.findIndex(function (m) { return Math.abs(m.x - x) < 8 && Math.abs(m.y - y) < 8; });
-        if (hit >= 0) S.marks.splice(hit, 1);
-        else S.marks.push({ x: x, y: y });
-        save(c.marksStore, S.marks);
-        renderMarks(key);
-      });
+  /** 인식·수정한 값을 보험청구서로 옮깁니다. (빈 값은 기존 입력을 지우지 않음) */
+  function aiFieldsToClaim() {
+    var f = S.ai.fields;
+    if (!f) { toast('먼저 계약서 사진을 인식해 주세요'); return; }
+    var rateInput = $('#aiRate');
+    var rate = num(rateInput ? rateInput.value : 0) || num(f.daily_rate);
+    var map = {
+      cl_ins: f.ins_company, cl_staff: f.ins_staff, cl_staff_tel: f.ins_staff_tel,
+      cl_acc_no: f.acc_no,
+      cl_acc_date: f.acc_date || f.out_date, cl_acc_time: f.acc_time || f.out_time,
+      cl_from_date: f.out_date, cl_from_time: f.out_time,
+      cl_to_date: f.in_date, cl_to_time: f.in_time,
+      cl_damage_model: f.damage_model || f.car_model, cl_damage_no: f.damage_no,
+      cl_garage: f.garage, cl_car_model: f.car_model, cl_car_no: f.car_no,
+      cl_rate_label: f.car_model,
+      cl_buyer_name: f.renter_name, cl_buyer_no: f.renter_rrn, cl_buyer_rrn: f.renter_rrn,
+      cl_buyer_addr: f.renter_addr, cl_buyer_rep: f.renter_name,
+      cl_buyer_note: last4(f.damage_no || f.car_no)
+    };
+    Object.keys(map).forEach(function (k) {
+      var v = map[k];
+      if (v === '' || v == null) return;
+      S.claim[k] = v;
+      writeField(clSheet, k, v);
+    });
+    if (rate) {
+      S.claim.cl_base_fee = rate;
+      writeField(clSheet, 'cl_base_fee', rate);
+    }
+    if (f.renter_phone) {
+      S.claim.cl_phone = f.renter_phone;
+      var ph = $('#claimPhone');
+      if (ph) ph.value = f.renter_phone;
+    }
+    if (!S.claim.cl_pct) { S.claim.cl_pct = '70'; writeField(clSheet, 'cl_pct', '70'); }
+    S.claimSourceNo = null;
+    S.daysEdited = false;
+    save(STORE.claim, S.claim);
+    syncClaimPeriod();
+    calcClaim();
+    refreshClaimTools();
+    setSubView('claim');
+    aiFlowStep(3);
+    toast('보험청구서에 채웠습니다 — 확인·수정 후 저장하세요');
+  }
+
+  /* ============================================================
+     ② 롯데 · SK 빠른 계약 (차량 → 고객 → 날짜·시간 → 서명 → 저장)
+     ============================================================ */
+  var QUICK_HOST = { lotte: 'quickLotte', sk: 'quickSk' };
+  var PADS = {};
+
+  function quickState(k) {
+    if (!S.quick[k]) {
+      S.quick[k] = {
+        customer: '', phone: '', plate: '', model: '', fuel: '',
+        out_date: todayISO(), out_time: '', in_date: '', in_time: ''
+      };
+    }
+    return S.quick[k];
+  }
+
+  function quickHTML(k) {
+    var c = conf(k);
+    return '' +
+      '<div class="card quick-card no-print">' +
+        '<div class="q-head"><strong>' + esc(c.short) + ' 빠른 계약</strong>' +
+          '<span class="q-steps">차량 → 고객 → 날짜·시간 → 서명 → 저장</span></div>' +
+        '<div class="q-grid">' +
+          '<div class="q-field wide"><label>차량</label>' +
+            '<select class="picker" data-q="car" aria-label="' + esc(c.short) + ' 차량 선택"></select>' +
+            '<span class="sub" data-q="carinfo"></span></div>' +
+          '<div class="q-field"><label>고객 이름</label>' +
+            '<input type="text" data-q="customer" placeholder="홍길동" autocomplete="off" /></div>' +
+          '<div class="q-field"><label>연락처 <span class="sub">선택</span></label>' +
+            '<input type="tel" inputmode="tel" data-q="phone" placeholder="010-0000-0000" /></div>' +
+          '<div class="q-field"><label>인수 날짜</label><input type="date" data-q="out_date" /></div>' +
+          '<div class="q-field"><label>인수 시간</label><input type="time" data-q="out_time" /></div>' +
+          '<div class="q-field"><label>반납 날짜</label><input type="date" data-q="in_date" /></div>' +
+          '<div class="q-field"><label>반납 시간</label><input type="time" data-q="in_time" /></div>' +
+        '</div>' +
+        '<div class="q-sign">' +
+          '<div class="q-sign-head"><b>고객 서명</b><span class="sub">손가락으로 크게</span>' +
+            '<button type="button" class="btn sm ghost" data-q="clear">↺ 지우기</button></div>' +
+          '<div class="q-canvas-wrap" data-q="wrap"><canvas data-q="canvas"></canvas>' +
+            '<span class="sig-placeholder">여기에 서명</span></div>' +
+        '</div>' +
+        '<div class="q-actions">' +
+          '<button type="button" class="btn primary big" data-q="save">저장하기</button>' +
+          '<span class="q-state" data-q="state"></span>' +
+        '</div>' +
+      '</div>' +
+      '<div class="card q-recent no-print">' +
+        '<div class="q-recent-head"><strong>최근 저장</strong><span class="big-count" data-q="count"></span>' +
+          '<span class="spacer"></span>' +
+          '<button type="button" class="btn sm ghost" data-q="reload" title="서버에서 새로고침">🔄</button></div>' +
+        '<div class="q-list" data-q="list"></div>' +
+      '</div>';
+  }
+
+  function quickSetState(k, text) {
+    var host = document.getElementById(QUICK_HOST[k]);
+    if (!host) return;
+    var el = $('[data-q="state"]', host);
+    if (el) el.textContent = text || '';
+  }
+
+  function syncQuickCar(k, host) {
+    host = host || document.getElementById(QUICK_HOST[k]);
+    if (!host) return;
+    var st = quickState(k);
+    var sel = $('[data-q="car"]', host);
+    var info = $('[data-q="carinfo"]', host);
+    if (sel && !sel.value) {
+      st.plate = '';
+      st.model = '';
+      st.fuel = '';
+    } else if (sel && sel.value && sel.value !== '__direct') {
+      var v = findVehicle(conf(k).branch, sel.value);
+      st.plate = sel.value;
+      st.model = v ? v.model : '';
+      st.fuel = v ? v.fuel : fuelOfPlate(sel.value);
+    } else if (sel && sel.value === '__direct') {
+      st.plate = st.plate || '';
+      st.model = st.model || '';
+    }
+    if (info) {
+      info.textContent = st.plate
+        ? [st.model, st.plate, st.fuel ? fuelLabelOf(st.fuel) : ''].filter(Boolean).join(' · ')
+        : '목록에 없으면 [✎ 직접 입력] 후 차량번호를 적어 주세요';
     }
   }
 
-  function refreshCompanyUI() {
-    var key = S.company;
-    S.marks = load(conf(key).marksStore, []) || [];
-    buildPicker(key);
-    renderSigs(key);
-    renderMarks(key);
-    syncFuelChip(key);
-    syncPeriod(key);
-  }
-
-  function resetContract(key) {
-    var c = conf(key);
-    if (!confirm(c.label + ' 계약서 입력값과 서명을 모두 지우고 새로 작성할까요?')) return;
-    S[c.stateKey] = {};
-    if (c.stateKey === 'contract') { S.contract.c_date = todayISO(); S.contract.s_date = todayISO(); }
-    if (c.stateKey === 'lotte') S.lotte.agent = '화성렌트카';
-    S.periodEdited = false;
-    $$('[data-key]', sheetOf(key)).forEach(function (el) {
-      if (el.type === 'checkbox') el.checked = false;
-      else el.value = '';
+  function bindQuick(k, host) {
+    var car = $('[data-q="car"]', host);
+    car.addEventListener('change', function () {
+      if (this.value === '__direct') {
+        var plate = prompt('차량번호를 입력하세요 (예: 146하4139)', quickState(k).plate || '');
+        if (plate) {
+          var model = prompt('차종을 입력하세요 (예: 쏘나타)', quickState(k).model || '') || '';
+          var st = quickState(k);
+          st.plate = String(plate).replace(/\s+/g, '');
+          st.model = model;
+          st.fuel = fuelOfPlate(st.plate);
+          var o = document.createElement('option');
+          o.value = st.plate;
+          o.textContent = (model ? model + ' · ' : '') + st.plate;
+          car.insertBefore(o, car.querySelector('option[value="__direct"]'));
+          car.value = st.plate;
+        } else {
+          car.value = quickState(k).plate || '';
+        }
+      }
+      syncQuickCar(k, host);
     });
-    if (c.stateKey === 'contract') {
-      writeField(sheetOf(key), 'c_date', S.contract.c_date);
-      writeField(sheetOf(key), 's_date', S.contract.s_date);
-    }
-    if (c.stateKey === 'lotte') writeField(sheetOf(key), 'agent', S.lotte.agent);
-    S.marks = [];
-    Object.keys(S.sigs).forEach(function (k) { if (k.indexOf(c.sigKey + ':') === 0) delete S.sigs[k]; });
-    save(c.store, S[c.stateKey]);
-    save(c.marksStore, S.marks);
-    save(STORE.sigs, S.sigs);
-    var sel = $(c.picker);
-    if (sel) sel.value = '';
-    renderMarks(key); renderSigs(key); syncFuelChip(key);
-    toast(c.label + ' 새 계약서를 시작합니다');
+
+    var phone = $('[data-q="phone"]', host);
+    phone.addEventListener('input', function () {
+      var f = fmtPhone(this.value);
+      if (f !== this.value) this.value = f;
+    });
+
+    var wrap = $('[data-q="wrap"]', host);
+    var canvas = $('[data-q="canvas"]', host);
+    PADS[k] = makePad(canvas, wrap);
+
+    $('[data-q="clear"]', host).addEventListener('click', function () {
+      PADS[k].clear();
+      toast('서명을 지웠습니다');
+    });
+    $('[data-q="save"]', host).addEventListener('click', function () { quickSave(k); });
+    $('[data-q="reload"]', host).addEventListener('click', function () {
+      syncQuickFromDB(true);
+    });
+
+    $('[data-q="list"]', host).addEventListener('click', function (e) {
+      var item = e.target.closest('[data-qid]');
+      if (item) openQuickDetail(k, item.dataset.qid);
+    });
+
+    var emailish = $('[data-q="customer"]', host);
+    emailish.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') { e.preventDefault(); phone.focus(); }
+    });
   }
 
-  function initContract() {
-    S.contract = load(STORE.contract, {});
-    S.lotte = load(STORE.lotte, {});
-    S.sk = load(STORE.sk, {});
-    S.sigs = load(STORE.sigs, {});
-    S.marks = load(STORE.marksHw, []) || [];
+  function makePad(canvas, wrap) {
+    var ctx = canvas.getContext('2d');
+    var dpr = Math.min(window.devicePixelRatio || 1, 3);
+    var drawing = false, dirty = false;
 
-    Object.keys(COMPANIES).forEach(bindSheet);
-
-    if (!S.contract.c_date) { S.contract.c_date = todayISO(); writeField(sheetOf('hwaseong'), 'c_date', S.contract.c_date); }
-    if (!S.contract.s_date) { S.contract.s_date = todayISO(); writeField(sheetOf('hwaseong'), 's_date', S.contract.s_date); }
-    if (!S.lotte.agent) { S.lotte.agent = '화성렌트카'; writeField(sheetOf('lotte'), 'agent', S.lotte.agent); }
-    if (!S.lotte.out_place) {
-      S.lotte.out_place = '향남'; S.lotte.in_place = '향남';
-      writeField(sheetOf('lotte'), 'out_place', '향남');
-      writeField(sheetOf('lotte'), 'in_place', '향남');
+    function size(keep) {
+      var prev = (keep && dirty) ? canvas.toDataURL('image/png') : '';
+      var w = wrap.clientWidth || canvas.clientWidth || 320;
+      var h = parseInt(getComputedStyle(canvas).height, 10) || 190;
+      canvas.width = Math.round(w * dpr);
+      canvas.height = Math.round(h * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, w, h);
+      ctx.lineWidth = 3;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.strokeStyle = '#111827';
+      if (!keep) {
+        dirty = false;
+        wrap.classList.remove('has-sig');
+      } else if (prev) {
+        var im = new Image();
+        im.onload = function () { ctx.drawImage(im, 0, 0, w, h); };
+        im.src = prev;
+      }
     }
-    if (!S.sk.out_place) { S.sk.out_place = '향남'; writeField(sheetOf('sk'), 'out_place', '향남'); }
-    save(STORE.contract, S.contract);
-    save(STORE.lotte, S.lotte);
-    save(STORE.sk, S.sk);
 
-    Object.keys(COMPANIES).forEach(function (k) {
-      var sel = $(conf(k).picker);
-      if (!sel) return;
-      sel.addEventListener('change', function () {
-        if (!this.value || this.value === 'direct') return;
-        applyVehicle(k, Number(this.value));
+    function pt(e) {
+      var r = canvas.getBoundingClientRect();
+      var src = (e.touches && e.touches[0]) || e;
+      return { x: src.clientX - r.left, y: src.clientY - r.top };
+    }
+    function start(e) {
+      if (e.cancelable) e.preventDefault();
+      drawing = true;
+      var p = pt(e);
+      ctx.beginPath();
+      ctx.moveTo(p.x, p.y);
+      ctx.lineTo(p.x + 0.15, p.y + 0.15);
+      ctx.stroke();
+      dirty = true;
+      wrap.classList.add('has-sig');
+    }
+    function move(e) {
+      if (!drawing) return;
+      if (e.cancelable) e.preventDefault();
+      var p = pt(e);
+      ctx.lineTo(p.x, p.y);
+      ctx.stroke();
+    }
+    function end() { drawing = false; }
+
+    canvas.addEventListener('pointerdown', start);
+    canvas.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', end);
+    if (!window.PointerEvent) {
+      canvas.addEventListener('touchstart', start, { passive: false });
+      canvas.addEventListener('touchmove', move, { passive: false });
+      canvas.addEventListener('touchend', end);
+    }
+    window.addEventListener('resize', function () {
+      if (canvas.offsetParent !== null) size(true);
+    });
+    size(false);
+
+    return {
+      clear: function () { size(false); },
+      resize: function () { size(true); },
+      has: function () { return dirty; },
+      data: function () { return dirty ? trimSignature(canvas) : ''; }
+    };
+  }
+
+  function mapQuickRow(r) {
+    return {
+      id: r.id,
+      branch: r.branch || '',
+      plate: r.plate || '',
+      model: r.model || '',
+      fuel: r.fuel || '',
+      customer: r.customer || '',
+      phone: r.phone || '',
+      out_date: r.out_date || '',
+      out_time: r.out_time || '',
+      in_date: r.in_date || '',
+      in_time: r.in_time || '',
+      signature: r.signature || '',
+      created_by: r.created_by || '',
+      created_at: r.created_at || ''
+    };
+  }
+
+  function saveQuickLocal() {
+    try {
+      var dump = { lotte: S.quickRows.lotte || [], sk: S.quickRows.sk || [] };
+      save(STORE.quickLocal, dump);
+    } catch (e) { /* 저장 실패 무시 */ }
+  }
+
+  function loadQuickLocal() {
+    var dump = load(STORE.quickLocal, null);
+    if (dump && dump.lotte) S.quickRows.lotte = dump.lotte;
+    if (dump && dump.sk) S.quickRows.sk = dump.sk;
+  }
+
+  function renderQuick(k) {
+    var host = document.getElementById(QUICK_HOST[k]);
+    if (!host) return;
+    if (!host.dataset.built) {
+      host.innerHTML = quickHTML(k);
+      host.dataset.built = '1';
+      bindQuick(k, host);
+    }
+    var st = quickState(k);
+    var car = $('[data-q="car"]', host);
+    fillVehicleSelect(car, conf(k).branch, conf(k).short + ' 차량 선택');
+    if (st.plate) {
+      if (!Array.prototype.some.call(car.options, function (o) { return o.value === st.plate; }) && st.plate) {
+        var o = document.createElement('option');
+        o.value = st.plate;
+        o.textContent = (st.model ? st.model + ' · ' : '') + st.plate;
+        car.insertBefore(o, car.querySelector('option[value="__direct"]'));
+      }
+      car.value = st.plate;
+    }
+    $('[data-q="customer"]', host).value = st.customer || '';
+    $('[data-q="phone"]', host).value = st.phone || '';
+    $('[data-q="out_date"]', host).value = st.out_date || '';
+    $('[data-q="out_time"]', host).value = st.out_time || '';
+    $('[data-q="in_date"]', host).value = st.in_date || '';
+    $('[data-q="in_time"]', host).value = st.in_time || '';
+    syncQuickCar(k, host);
+    renderQuickList(k);
+    if (PADS[k] && host.offsetParent !== null) PADS[k].resize();
+    var hint = S.quickDb === false
+      ? '서버 연결 전 — 이 기기에 저장됩니다'
+      : (S.quickDb ? '서버 저장 중' : '연결 확인 중');
+    quickSetState(k, hint);
+  }
+
+  function renderQuickList(k) {
+    var host = document.getElementById(QUICK_HOST[k]);
+    if (!host) return;
+    var box = $('[data-q="list"]', host);
+    var cnt = $('[data-q="count"]', host);
+    if (!box) return;
+    var rows = (S.quickRows[k] || []).slice(0, 30);
+    if (cnt) cnt.textContent = rows.length ? rows.length + '건' : '';
+    if (!rows.length) {
+      box.innerHTML = '<div class="q-empty">아직 저장한 계약이 없습니다.</div>';
+      return;
+    }
+    box.innerHTML = rows.map(function (r) {
+      var when = fmtWhen(r.out_date, r.out_time) + ' → ' + fmtWhen(r.in_date, r.in_time);
+      return '<button type="button" class="q-item" data-qid="' + esc(r.id) + '">' +
+        '<span class="qi-main">' +
+          '<span class="qi-name">' + esc(r.customer || '이름없음') +
+            '<span class="qi-plate">' + esc([r.model, r.plate].filter(Boolean).join(' ')) + '</span></span>' +
+          '<span class="qi-when">' + esc(when) + '</span>' +
+        '</span>' +
+        '<span class="qi-sig">' + (r.signature
+          ? '<img src="' + r.signature + '" alt="서명" />'
+          : '<span>서명없음</span>') + '</span>' +
+        '</button>';
+    }).join('');
+  }
+
+  function quickSave(k) {
+    var host = document.getElementById(QUICK_HOST[k]);
+    if (!host) return;
+    var st = quickState(k);
+    st.customer = ($('[data-q="customer"]', host).value || '').trim();
+    st.phone = fmtPhone($('[data-q="phone"]', host).value);
+    st.out_date = $('[data-q="out_date"]', host).value;
+    st.out_time = $('[data-q="out_time"]', host).value;
+    st.in_date = $('[data-q="in_date"]', host).value;
+    st.in_time = $('[data-q="in_time"]', host).value;
+    syncQuickCar(k, host);
+
+    if (!st.plate) { toast('차량을 선택해 주세요'); return; }
+    if (!st.customer) { toast('고객 이름을 입력해 주세요'); $('[data-q="customer"]', host).focus(); return; }
+    if (!st.out_date) { toast('인수 날짜를 선택해 주세요'); return; }
+    var pad = PADS[k];
+    var sig = pad && pad.has() ? pad.data() : '';
+    if (!sig && !confirm('서명 없이 저장할까요?\\n(나중에 고객 서명을 받으려면 [저장하기] 전에 서명해 주세요)')) return;
+
+    var rec = {
+      branch: conf(k).branch, plate: st.plate, model: st.model || '', fuel: st.fuel || '',
+      customer: st.customer, phone: st.phone,
+      out_date: st.out_date, out_time: st.out_time || '',
+      in_date: st.in_date || null, in_time: st.in_time || '',
+      signature: sig, created_by: myName() || ''
+    };
+    var local = Object.assign({ id: 'local-' + uid(), created_at: new Date().toISOString() }, rec);
+    S.quickRows[k].unshift(local);
+    saveQuickLocal();
+    renderQuickList(k);
+
+    if (window.HR_DB && HR_DB.aiEnabled) {
+      quickSetState(k, '서버에 저장 중…');
+      HR_DB.quickAdd(rec).then(function (saved) {
+        S.quickDb = true;
+        if (saved && saved.id) {
+          var i = S.quickRows[k].findIndex(function (r) { return r.id === local.id; });
+          if (i >= 0) S.quickRows[k][i] = mapQuickRow(saved);
+          saveQuickLocal();
+          renderQuickList(k);
+        }
+        quickSetState(k, '서버에 저장했습니다 ✓ (다른 기기에도 보입니다)');
+      }).catch(function (err) {
+        console.warn('빠른 계약 서버 저장 실패', err);
+        S.quickDb = false;
+        quickSetState(k, '서버 연결 전 — 이 기기에 저장했습니다');
+        toast('서버 저장 실패 — 이 기기에만 저장했습니다');
       });
-    });
+    } else {
+      quickSetState(k, '이 기기에 저장했습니다');
+    }
 
-    refreshCompanyUI();
+    var plate = st.plate, who = st.customer;
+    st.customer = '';
+    st.phone = '';
+    $('[data-q="customer"]', host).value = '';
+    $('[data-q="phone"]', host).value = '';
+    if (pad) pad.clear();
+    toast(conf(k).short + ' 계약 저장 — ' + who + ' · ' + plate, 3200);
+  }
+
+  function quickFind(k, id) {
+    return (S.quickRows[k] || []).find(function (r) { return String(r.id) === String(id); });
+  }
+
+  function openQuickDetail(k, id) {
+    var r = quickFind(k, id);
+    if (!r) return;
+    var m = openModal({
+      title: (r.customer || '고객') + ' · ' + (r.plate || ''),
+      className: 'center',
+      bodyHTML:
+        '<div class="q-detail-rows">' +
+          '<div class="k">구분</div><div>' + esc(conf(k).label) + '</div>' +
+          '<div class="k">차량</div><div>' + esc([r.model, r.plate, r.fuel ? fuelLabelOf(r.fuel) : ''].filter(Boolean).join(' · ') || '—') + '</div>' +
+          '<div class="k">고객</div><div>' + esc(r.customer || '—') + '</div>' +
+          '<div class="k">연락처</div><div>' + esc(r.phone || '—') + '</div>' +
+          '<div class="k">인수</div><div>' + esc(fmtWhen(r.out_date, r.out_time)) + '</div>' +
+          '<div class="k">반납</div><div>' + esc(fmtWhen(r.in_date, r.in_time)) + '</div>' +
+          '<div class="k">저장</div><div>' + esc((r.created_at || '').replace('T', ' ').slice(0, 16)) +
+            (r.created_by ? ' · ' + esc(r.created_by) : '') + '</div>' +
+        '</div>' +
+        '<div class="q-detail-sig">' + (r.signature
+          ? '<img src="' + r.signature + '" alt="고객 서명" />'
+          : '<span class="hint">서명 없이 저장된 계약입니다</span>') + '</div>',
+      footerHTML: '<button type="button" class="btn danger" data-act="del">삭제</button>' +
+        '<span class="spacer"></span><button type="button" class="btn primary" data-act="ok">닫기</button>'
+    });
+    $('[data-act="ok"]', m.el).addEventListener('click', m.close);
+    $('[data-act="del"]', m.el).addEventListener('click', function () {
+      if (!confirm('이 계약 기록을 삭제할까요?')) return;
+      S.quickRows[k] = (S.quickRows[k] || []).filter(function (x) { return String(x.id) !== String(r.id); });
+      saveQuickLocal();
+      renderQuickList(k);
+      m.close();
+      if (window.HR_DB && HR_DB.aiEnabled && String(r.id).indexOf('local-') !== 0) {
+        HR_DB.quickDelete(r.id).catch(function (err) { console.warn('빠른 계약 삭제 실패', err); });
+      }
+      toast('삭제했습니다');
+    });
+  }
+
+  /** 서버(rentcar_quick_contracts)에서 롯데·SK 최근 저장을 다시 읽습니다. */
+  function syncQuickFromDB(manual) {
+    if (!window.HR_DB || !HR_DB.aiEnabled) { S.quickDb = false; return Promise.resolve(); }
+    return HR_DB.quickList().then(function (rows) {
+      if (!Array.isArray(rows)) return;
+      S.quickDb = true;
+      ['lotte', 'sk'].forEach(function (k) {
+        var branch = conf(k).branch;
+        var localOnly = (S.quickRows[k] || []).filter(function (r) {
+          return String(r.id).indexOf('local-') === 0;
+        });
+        var fromDb = rows.filter(function (r) { return r.branch === branch; }).map(mapQuickRow);
+        S.quickRows[k] = fromDb.concat(localOnly);
+        renderQuickList(k);
+        quickSetState(k, '서버에 연결됨 ✓');
+      });
+      saveQuickLocal();
+      if (manual) toast('최근 저장을 새로 불러왔습니다');
+    }).catch(function (err) {
+      console.warn('빠른 계약 동기화 실패', err);
+      S.quickDb = false;
+      quickSetState('lotte', '서버 연결 전 — 이 기기에 저장됩니다');
+      quickSetState('sk', '서버 연결 전 — 이 기기에 저장됩니다');
+    });
   }
 
   /* ============================================================
@@ -566,6 +1050,7 @@
     });
     syncClaimPeriod();
     calcClaim();
+    refreshClaimTools();
 
     $('#btnClaimReset').addEventListener('click', function () {
       if (!confirm('보험청구서 입력값을 모두 지우고 새로 작성할까요?')) return;
@@ -578,41 +1063,49 @@
       writeField(clSheet, 'cl_invoice_date', S.claim.cl_invoice_date);
       writeField(clSheet, 'cl_pct', '70');
       writeField(clSheet, 'cl_item', '렌트카 사용료');
+      var phEl = $('#claimPhone');
+      if (phEl) phEl.value = '';
+      S.claim.cl_phone = '';
       save(STORE.claim, S.claim);
       S.claimSourceNo = null;
       calcClaim();
+      refreshClaimTools();
       toast('보험청구서를 새로 작성합니다');
     });
   }
 
-  /* ---------------- 연동 ---------------- */
-  function contractToClaim(silent) {
-    readScope(sheetOf('hwaseong'), S.contract);
-    var c = S.contract;
-    var map = {
-      cl_ins: c.ins_company || '', cl_staff: c.ins_staff || '', cl_acc_no: c.acc_no || '',
-      cl_acc_date: c.out_date || '', cl_acc_time: c.out_time || '',
-      cl_from_date: c.out_date || '', cl_from_time: c.out_time || '',
-      cl_to_date: c.in_date || '', cl_to_time: c.in_time || '',
-      cl_damage_model: c.acc_car_model || '', cl_damage_no: c.acc_car_no || '',
-      cl_garage: c.garage || '', cl_car_model: c.car_model || '', cl_car_no: c.car_no || '',
-      cl_rate_label: c.car_model || '', cl_buyer_name: c.r_name || '', cl_buyer_no: c.r_rrn || '',
-      cl_buyer_rrn: c.r_rrn || '', cl_buyer_addr: c.r_addr || '',
-      cl_buyer_rep: c.acc_car_model || '', cl_buyer_note: last4(c.acc_car_no)
-    };
-    Object.keys(map).forEach(function (k) {
-      S.claim[k] = map[k];
-      writeField(clSheet, k, map[k]);
-    });
-    save(STORE.claim, S.claim);
-    S.daysEdited = false;
-    syncClaimPeriod();
-    calcClaim();
-    if (!silent) {
-      setTab('hwaseong');
-      setSubView('claim');
-      toast('계약서 내용을 보험청구서로 불러왔습니다');
+  /* ---------------- 청구서 툴바 (차량 · 연락처 · AI 인식) ---------------- */
+  function refreshClaimTools() {
+    var sel = $('#claimCarPicker');
+    fillVehicleSelect(sel, '화성', '화성 차량 선택');
+    if (sel && S.claim.cl_car_no) {
+      if (!Array.prototype.some.call(sel.options, function (o) { return o.value === S.claim.cl_car_no; })) {
+        var o = document.createElement('option');
+        o.value = S.claim.cl_car_no;
+        o.textContent = [S.claim.cl_car_model, S.claim.cl_car_no].filter(Boolean).join(' · ');
+        sel.insertBefore(o, sel.querySelector('option[value="__direct"]'));
+      }
+      sel.value = S.claim.cl_car_no;
     }
+    var ph = $('#claimPhone');
+    if (ph) ph.value = S.claim.cl_phone || '';
+  }
+
+  function applyClaimVehicle(plate) {
+    if (!plate || plate === '__direct') return;
+    var v = findVehicle('화성', plate);
+    var model = v && v.model ? v.model : (S.claim.cl_car_model || '');
+    S.claim.cl_car_model = model;
+    S.claim.cl_car_no = plate;
+    writeField(clSheet, 'cl_car_model', model);
+    writeField(clSheet, 'cl_car_no', plate);
+    if (!S.claim.cl_rate_label) {
+      S.claim.cl_rate_label = model;
+      writeField(clSheet, 'cl_rate_label', model);
+    }
+    save(STORE.claim, S.claim);
+    calcClaim();
+    toast([model, plate].filter(Boolean).join(' ') + ' 선택');
   }
 
   function claimToRow() {
@@ -628,8 +1121,22 @@
       claimAmt: num(c.cl_amount) || '', paidAmt: '', claimDate: c.cl_invoice_date || todayISO(),
       ref: '', note: ''
     };
-    if (S.contract.r_phone && S.contract.r_name && S.contract.r_name === row.renter) row.phone = S.contract.r_phone;
+    var phEl = $('#claimPhone');
+    if (phEl) S.claim.cl_phone = phEl.value;
+    if (S.claim.cl_phone) row.phone = S.claim.cl_phone;
     return row;
+  }
+
+  function flashRow(no) {
+    S.flashNo = String(no);
+    setTimeout(function () { S.flashNo = null; }, 2600);
+    var tr = $('#listBody tr[data-no="' + no + '"]');
+    var card = $('#listCards .row-card[data-no="' + no + '"]');
+    [tr, card].forEach(function (el) { if (el) el.classList.add('flash'); });
+    var target = card || tr;
+    if (target && target.scrollIntoView) {
+      try { target.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) { target.scrollIntoView(); }
+    }
   }
 
   function saveClaimToList() {
@@ -638,40 +1145,52 @@
       toast('임차인·차량번호·접수번호 중 하나는 입력해야 저장할 수 있습니다');
       return;
     }
+    var isUpdate = false;
+    var dbId = null;
     if (S.claimSourceNo != null) {
       var idx = S.rows.findIndex(function (r) { return String(r.no) === String(S.claimSourceNo); });
       if (idx >= 0) {
         var old = S.rows[idx];
+        dbId = old._dbId || null;
         row.no = old.no;
         row.paidAmt = old.paidAmt;
         row.ref = row.ref || old.ref;
         row.note = row.note || old.note;
+        row._dbId = dbId;
         S.rows[idx] = row;
-        save(STORE.rows, S.rows);
-        renderAll();
-        toast(old.no + '번 항목을 수정했습니다');
-        return;
+        isUpdate = true;
       }
     }
-    var maxNo = S.rows.reduce(function (m, r) { return Math.max(m, Number(r.no) || 0); }, 0);
-    row.no = String(maxNo + 1);
-    S.rows.push(row);
-    S.claimSourceNo = row.no;
+    if (!isUpdate) {
+      var maxNo = S.rows.reduce(function (m, r) { return Math.max(m, Number(r.no) || 0); }, 0);
+      row.no = String(maxNo + 1);
+      S.rows.push(row);
+      S.claimSourceNo = row.no;
+    }
     save(STORE.rows, S.rows);
     renderAll();
-    toast('보험보증 리스트 ' + row.no + '번으로 저장했습니다');
-    if (window.HR_DB && HR_DB.enabled) {
-      HR_DB.insuranceAdd(dbInsurancePayload(row)).then(function (saved) {
-        if (saved && saved.id) {
-          var i = S.rows.findIndex(function (x) { return x === row; });
-          if (i >= 0) S.rows[i]._dbId = saved.id;
+    setSubView('list');
+    flashRow(row.no);
+    toast(isUpdate ? (row.no + '번 항목을 수정했습니다') : ('보험보증 리스트 ' + row.no + '번으로 저장했습니다'), 3000);
+
+    if (!window.HR_DB || !HR_DB.enabled) return;
+    var payload = dbInsurancePayload(row);
+    var job = (isUpdate && dbId)
+      ? HR_DB.insuranceUpdate(dbId, payload)
+      : HR_DB.insuranceAdd(payload);
+    job.then(function (saved) {
+      if (saved && saved.id) {
+        var i = S.rows.findIndex(function (x) { return String(x.no) === String(row.no); });
+        if (i >= 0) {
+          S.rows[i]._dbId = saved.id;
           save(STORE.rows, S.rows);
         }
-      }).catch(function (err) {
-        console.warn('보험보증 리스트 서버 저장 실패', err);
-        toast('서버 저장 실패 — 이 기기에만 저장했습니다');
-      });
-    }
+      }
+      toast(isUpdate ? '서버에 수정했습니다 ✓' : '서버에 저장했습니다 ✓ (다른 기기에도 보입니다)', 2600);
+    }).catch(function (err) {
+      console.warn('보험보증 리스트 서버 저장 실패', err);
+      toast('서버 저장 실패 — 이 기기에만 저장했습니다', 3600);
+    });
   }
 
   function rowToClaim(row) {
@@ -688,9 +1207,15 @@
       S.claim[k] = map[k];
       writeField(clSheet, k, map[k]);
     });
+    if (row.phone) {
+      S.claim.cl_phone = row.phone;
+      var phEl = $('#claimPhone');
+      if (phEl) phEl.value = row.phone;
+    }
     save(STORE.claim, S.claim);
     S.daysEdited = false;
     syncClaimPeriod();
+    refreshClaimTools();
     if (num(row.claimAmt)) {
       S.claim.cl_amount = num(row.claimAmt);
       writeField(clSheet, 'cl_amount', num(row.claimAmt));
@@ -698,25 +1223,6 @@
       calcClaim();
     }
     S.claimSourceNo = row.no;
-  }
-
-  function rowToContract(row) {
-    var map = {
-      r_name: row.renter || '', r_phone: row.phone || '',
-      car_model: row.rentalCar || '', car_no: row.carNo || '',
-      out_date: row.date || '', out_time: row.outTime || '',
-      in_date: row.inDate || '', in_time: row.inTime || '',
-      acc_no: row.claimNo || '', acc_car_no: row.damageNo || '', acc_car_model: row.damageCar || '',
-      ins_company: row.insurer || '', ins_staff: row.insStaff || '', garage: row.garage || ''
-    };
-    Object.keys(map).forEach(function (k) {
-      S.contract[k] = map[k];
-      writeField(sheetOf('hwaseong'), k, map[k]);
-    });
-    mirrorRenter('r_name'); mirrorRenter('r_rrn'); mirrorRenter('r_addr');
-    S.periodEdited = false;
-    syncPeriod('hwaseong');
-    save(STORE.contract, S.contract);
   }
 
   /* ============================================================
@@ -789,7 +1295,7 @@
   function renderList() {
     var rows = filteredRows();
     $('#listBody').innerHTML = rows.map(function (r) {
-      return '<tr data-no="' + esc(r.no) + '">' + COLS.map(function (c) {
+      return '<tr data-no="' + esc(r.no) + '"' + (String(r.no) === String(S.flashNo) ? ' class="flash"' : '') + '>' + COLS.map(function (c) {
         var v = r[c.k];
         var cls = (c.t === 'num' || c.t === 'money') ? ' class="num"' : '';
         var text = c.t === 'money' ? (v === '' || v == null ? '' : won(v)) : esc(v);
@@ -802,7 +1308,7 @@
     $('#listCards').innerHTML = rows.map(function (r) {
       var badge = isUnpaid(r) ? '<span class="badge wait">미수</span>'
         : num(r.paidAmt) > 0 ? '<span class="badge done">지급완료</span>' : '<span class="badge none">대차</span>';
-      return '<div class="row-card" data-no="' + esc(r.no) + '">'
+      return '<div class="row-card' + (String(r.no) === String(S.flashNo) ? ' flash' : '') + '" data-no="' + esc(r.no) + '">'
         + '<div class="rc-top"><div><span class="rc-no">' + esc(r.no) + '</span> <span class="rc-name">' + esc(r.renter || '이름없음') + '</span></div>' + badge + '</div>'
         + '<div class="rc-sub">' + esc(r.rentalCar || '') + ' ' + esc(r.carNo || '') + ' · ' + esc(r.date || '') + ' ' + esc(r.outTime || '') + '</div>'
         + '<div class="rc-meta">'
@@ -840,14 +1346,10 @@
       title: (r.renter || '건') + ' · ' + (r.carNo || '') + (isUnpaid(r) ? '  (미수)' : ''),
       bodyHTML: '<div class="detail-grid">' + pairs + '</div>',
       footerHTML:
-        '<button type="button" class="btn primary" data-act="toContract">📄 계약서로 불러오기</button>' +
-        '<button type="button" class="btn accent" data-act="toClaim">🧾 청구서로 불러오기</button>' +
+        '<button type="button" class="btn primary" data-act="toClaim">🧾 청구서로 불러오기</button>' +
         '<button type="button" class="btn" data-act="edit">✏️ 수정</button>' +
         '<span class="spacer"></span>' +
         '<button type="button" class="btn danger" data-act="del">삭제</button>'
-    });
-    $('[data-act="toContract"]', m.el).addEventListener('click', function () {
-      rowToContract(r); m.close(); setTab('hwaseong'); setSubView('contract'); toast('계약서로 불러왔습니다');
     });
     $('[data-act="toClaim"]', m.el).addEventListener('click', function () {
       rowToClaim(r); m.close(); setTab('hwaseong'); setSubView('claim'); toast('청구서로 불러왔습니다');
@@ -855,9 +1357,16 @@
     $('[data-act="edit"]', m.el).addEventListener('click', function () { m.close(); openRowEditor(r); });
     $('[data-act="del"]', m.el).addEventListener('click', function () {
       if (!confirm(r.no + '번 항목을 삭제할까요?')) return;
+      var dbId = r._dbId;
       S.rows = S.rows.filter(function (x) { return String(x.no) !== String(r.no); });
       save(STORE.rows, S.rows);
       m.close(); renderAll();
+      if (dbId && window.HR_DB && HR_DB.enabled) {
+        HR_DB.insuranceDelete(dbId).catch(function (err) {
+          console.warn('보험보증 서버 삭제 실패', err);
+          toast('서버에서 지우지 못했습니다 — 새로고침하면 다시 나타날 수 있습니다');
+        });
+      }
       toast('삭제했습니다');
     });
   }
@@ -893,12 +1402,28 @@
         S.rows.push(out);
       } else {
         out.no = row.no;
+        out._dbId = row._dbId;
         var i = S.rows.findIndex(function (r) { return String(r.no) === String(row.no); });
         if (i >= 0) S.rows[i] = out;
       }
       save(STORE.rows, S.rows);
       m.close(); renderAll();
       toast(isNew ? '추가했습니다' : '수정했습니다');
+      if (window.HR_DB && HR_DB.enabled) {
+        var payload = dbInsurancePayload(out);
+        var job2 = (!isNew && row && row._dbId)
+          ? HR_DB.insuranceUpdate(row._dbId, payload)
+          : HR_DB.insuranceAdd(payload);
+        job2.then(function (saved) {
+          if (saved && saved.id) {
+            var j = S.rows.findIndex(function (x) { return String(x.no) === String(out.no); });
+            if (j >= 0) { S.rows[j]._dbId = saved.id; save(STORE.rows, S.rows); }
+          }
+        }).catch(function (err) {
+          console.warn('보험보증 서버 저장 실패', err);
+          toast('서버 저장 실패 — 이 기기에만 저장했습니다');
+        });
+      }
     });
   }
 
@@ -1614,117 +2139,6 @@
     return { back: back, el: $('.modal', back), close: close };
   }
 
-  function sigRoles(key) {
-    var sheet = sheetOf(key);
-    var out = [];
-    $$('.sig-slot[data-sig]', sheet).forEach(function (s) {
-      if (out.indexOf(s.dataset.sig) < 0) out.push(s.dataset.sig);
-    });
-    return out;
-  }
-
-  function openSignaturePad(key, initial, onDone) {
-    key = key || S.company;
-    var roles = sigRoles(key);
-    if (!roles.length) return;
-    var targets = (initial && initial.length) ? initial.slice() : SIG_DEFAULT.filter(function (r) { return roles.indexOf(r) >= 0; });
-    if (!targets.length) targets = [roles[0]];
-
-    var m = openModal({
-      title: '고객 서명 · ' + conf(key).label,
-      className: 'center sig-modal',
-      bodyHTML:
-        '<div class="sig-canvas-wrap"><canvas id="sigCanvas"></canvas></div>' +
-        '<div class="sig-targets"><span class="t-title">적용할 서명란</span>' +
-        roles.map(function (r) {
-          var on = targets.indexOf(r) >= 0;
-          return '<label class="sig-target' + (on ? ' on' : '') + '" data-target="' + r + '">' +
-            '<input type="checkbox" value="' + r + '"' + (on ? ' checked' : '') + ' /> ' + esc(SIG_LABELS[r] || r) + '</label>';
-        }).join('') +
-        '<button type="button" class="btn sm ghost" data-act="all">모두 선택</button>' +
-        '</div>' +
-        '<div class="sig-note">손가락이나 펜으로 크게 서명한 뒤 <b>적용하기</b>를 누르면 체크한 서명란에 한 번에 들어갑니다.</div>',
-      footerHTML:
-        '<button type="button" class="btn" data-act="clear">↺ 다시 쓰기</button>' +
-        '<span class="spacer"></span>' +
-        '<button type="button" class="btn" data-act="cancel">취소</button>' +
-        '<button type="button" class="btn primary" data-act="apply">적용하기</button>'
-    });
-
-    $$('.sig-target', m.el).forEach(function (lab) {
-      var cb = $('input', lab);
-      cb.addEventListener('change', function () { lab.classList.toggle('on', cb.checked); });
-    });
-
-    var canvas = $('#sigCanvas', m.el);
-    var wrap = $('.sig-canvas-wrap', m.el);
-    var ctx = canvas.getContext('2d');
-    var dpr = Math.min(window.devicePixelRatio || 1, 3);
-    var drawing = false, dirty = false;
-
-    function sizeCanvas() {
-      var w = wrap.clientWidth || 700;
-      var h = canvas.clientHeight || 340;
-      canvas.width = Math.round(w * dpr);
-      canvas.height = Math.round(h * dpr);
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx.fillStyle = '#fff';
-      ctx.fillRect(0, 0, w, h);
-      ctx.lineWidth = 2.8;
-      ctx.lineCap = 'round';
-      ctx.lineJoin = 'round';
-      ctx.strokeStyle = '#111';
-      dirty = false;
-    }
-    sizeCanvas();
-
-    function pos(e) {
-      var r = canvas.getBoundingClientRect();
-      var src = e.touches ? e.touches[0] : e;
-      return { x: src.clientX - r.left, y: src.clientY - r.top };
-    }
-    function start(e) { e.preventDefault(); drawing = true; var p = pos(e); ctx.beginPath(); ctx.moveTo(p.x, p.y); }
-    function move(e) {
-      if (!drawing) return;
-      e.preventDefault();
-      var p = pos(e);
-      ctx.lineTo(p.x, p.y);
-      ctx.stroke();
-      dirty = true;
-    }
-    function end(e) { if (!drawing) return; drawing = false; if (e) e.preventDefault(); }
-
-    canvas.addEventListener('pointerdown', start);
-    canvas.addEventListener('pointermove', move);
-    window.addEventListener('pointerup', end);
-    canvas.addEventListener('touchstart', start, { passive: false });
-    canvas.addEventListener('touchmove', move, { passive: false });
-    canvas.addEventListener('touchend', end, { passive: false });
-
-    $('[data-act="clear"]', m.el).addEventListener('click', sizeCanvas);
-    $('[data-act="cancel"]', m.el).addEventListener('click', function () { window.removeEventListener('pointerup', end); m.close(); });
-    $('[data-act="all"]', m.el).addEventListener('click', function () {
-      $$('.sig-target', m.el).forEach(function (lab) {
-        $('input', lab).checked = true;
-        lab.classList.add('on');
-      });
-    });
-    $('[data-act="apply"]', m.el).addEventListener('click', function () {
-      if (!dirty) { toast('서명이 비어 있습니다. 서명란에 서명해 주세요'); return; }
-      var data = trimSignature(canvas);
-      var picked = $$('.sig-target input', m.el).filter(function (c) { return c.checked; }).map(function (c) { return c.value; });
-      if (!picked.length) { toast('적용할 서명란을 선택해 주세요'); return; }
-      picked.forEach(function (r) { S.sigs[sigId(key, r)] = data; });
-      save(STORE.sigs, S.sigs);
-      window.removeEventListener('pointerup', end);
-      m.close();
-      if (S.tab !== key) setTab(key);
-      renderSigs(key);
-      toast(picked.length + '곳에 서명을 적용했습니다');
-      if (typeof onDone === 'function') onDone();
-    });
-  }
-
   function trimSignature(canvas) {
     try {
       var w = canvas.width, h = canvas.height;
@@ -2023,71 +2437,6 @@
     });
   }
 
-  function contractMeta(key) {
-    var st = stateOf(key);
-    var who = st.r_name || '';
-    var car = [st.car_model, st.car_no].filter(Boolean).join(' ');
-    var titles = { hwaseong: '임대계약서', lotte: '롯데렌터카 임대차계약서', sk: 'SK렌터카 임대차계약서' };
-    var title = titles[key] || '임대계약서';
-    return {
-      who: who, title: title,
-      text: '화성렌트카 ' + title + (who ? ' · ' + who : '') + (car ? ' · ' + car : '')
-    };
-  }
-
-  function doDocAction(kind, key) {
-    key = key || S.company;
-    var sheet = sheetOf(key);
-    if (!sheet) return;
-    if (kind === 'print') { doPrint(sheet); return; }
-    if (kind === 'sign') { openSignaturePad(key); return; }
-    var meta = contractMeta(key);
-    var termsUrl = 'assets/terms-' + key + '.jpg';
-    if (kind === 'image') {
-      captureAnd('image', sheet, { filename: docName(meta.title, meta.who), title: meta.text, termsUrl: termsUrl });
-    } else if (kind === 'share') {
-      var st = stateOf(key);
-      var phone = String(st.r_phone || '').replace(/\D/g, '');
-      var shareOpts = { filename: docName(meta.title, meta.who), title: meta.text, text: meta.text, termsUrl: termsUrl };
-      var m = openModal({
-        title: '고객에게 전송하기',
-        className: 'center',
-        bodyHTML:
-          '<div class="share-hint" style="margin-bottom:12px">' +
-            (phone ? ('입력된 고객 번호 <b>' + esc(st.r_phone) + '</b>로 문자를 열거나, 카톡으로 바로 공유할 수 있어요.') : '카톡으로 바로 공유하거나, 이미지를 저장한 뒤 문자 앱을 열 수 있어요.') +
-          '</div>' +
-          '<div style="display:flex;flex-direction:column;gap:8px">' +
-            '<button type="button" class="btn primary" data-sh="sms">📱 이미지 2장 저장 후 문자 보내기' + (phone ? (' (' + esc(st.r_phone) + ')') : '') + '</button>' +
-            '<button type="button" class="btn" data-sh="native">💬 카톡 · 기타 앱으로 바로 공유</button>' +
-          '</div>',
-        footerHTML: '<span class="spacer"></span><button type="button" class="btn sm" data-sh="close">닫기</button>'
-      });
-      $('[data-sh="close"]', m.el).addEventListener('click', m.close);
-      $('[data-sh="native"]', m.el).addEventListener('click', function () {
-        m.close();
-        captureAnd('share', sheet, shareOpts);
-      });
-      $('[data-sh="sms"]', m.el).addEventListener('click', function () {
-        m.close();
-        captureAnd('image', sheet, shareOpts).then(function () {
-          location.href = 'sms:' + phone;
-        });
-      });
-    } else if (kind === 'fax') {
-      captureAnd('fax', sheet, { fax: true, filename: docName(meta.title + '_팩스', meta.who), title: '화성렌트카 팩스 전송', text: meta.text });
-    }
-  }
-
-  function doPrint(sheet) {
-    sheet.classList.add('capture');
-    var cleanup = function () { sheet.classList.remove('capture'); window.removeEventListener('afterprint', cleanup); };
-    window.addEventListener('afterprint', cleanup);
-    setTimeout(function () {
-      window.print();
-      setTimeout(cleanup, 1800);
-    }, 60);
-  }
-
   /* ============================================================
      시작
      ============================================================ */
@@ -2105,18 +2454,25 @@
 
   function syncFromDB(manual) {
     if (!window.HR_DB || !HR_DB.enabled) return Promise.resolve();
+    syncQuickFromDB(false);
     return Promise.all([
       HR_DB.vehiclesList().catch(function () { return null; }),
       HR_DB.todosList().catch(function () { return null; }),
       HR_DB.staffList().catch(function () { return null; }),
-      HR_DB.insuranceList('2026-12').catch(function () { return null; })
+      HR_DB.insuranceList().catch(function () { return null; })
     ]).then(function (res) {
       var vRows = res[0], tRows = res[1], sRows = res[2], iRows = res[3];
       if (Array.isArray(vRows) && vRows.length) {
         S.veh = {};
         vRows.forEach(function (r) { S.veh[r.id] = { code: r.status_code || '', memo: r.memo || '' }; });
         save(STORE.veh, S.veh);
+        S.vehRows = vRows.map(function (r) {
+          return { id: r.id, branch: r.branch || '', model: r.model || '', plate: r.plate || r.id || '', order: r.sort_order };
+        });
+        save(STORE.vehRows, S.vehRows);
         renderVehicles();
+        if (S.tab === 'hwaseong') refreshClaimTools();
+        else if (COMPANIES[S.tab]) renderQuick(S.tab);
       }
       if (Array.isArray(tRows)) {
         S.todos = tRows.map(function (t) {
@@ -2308,25 +2664,81 @@
       }, { passive: true });
     })();
 
-    document.addEventListener('click', function (e) {
-      var doc = e.target.closest('[data-doc]');
-      if (doc) { doDocAction(doc.dataset.doc, doc.dataset.company); return; }
-      var rst = e.target.closest('[data-reset]');
-      if (rst) { resetContract(rst.dataset.reset); return; }
+    // 화성 — AI 계약서 사진
+    var camBtn = $('#btnAiCamera');
+    var albBtn = $('#btnAiAlbum');
+    var camInp = $('#aiCameraInput');
+    var albInp = $('#aiAlbumInput');
+    if (camBtn && camInp) camBtn.addEventListener('click', function () { camInp.click(); });
+    if (albBtn && albInp) albBtn.addEventListener('click', function () { albInp.click(); });
+    [camInp, albInp].forEach(function (inp) {
+      if (!inp) return;
+      inp.addEventListener('change', function () {
+        var files = this.files;
+        if (files && files.length) aiAddFiles(files);
+        this.value = '';
+      });
     });
-
-    var toClaimBtn = $('#btnContractToClaim');
-    if (toClaimBtn) {
-      toClaimBtn.addEventListener('click', function () {
-        if (!S.contract.r_name && !S.contract.car_no) { toast('먼저 계약서에 임차인과 차량을 입력해 주세요'); return; }
-        contractToClaim(false);
+    var runBtn = $('#btnAiRun');
+    if (runBtn) runBtn.addEventListener('click', function () { aiRun(); });
+    var againBtn = $('#btnAiAgain');
+    if (againBtn) {
+      againBtn.addEventListener('click', function () {
+        var card = $('#aiResult');
+        if (card) card.hidden = true;
+        aiRun();
       });
     }
-    var pullBtn = $('#btnClaimFromContract');
-    if (pullBtn) {
-      pullBtn.addEventListener('click', function () {
-        if (!S.contract.r_name && !S.contract.car_no) { toast('계약서에 입력된 내용이 없습니다'); return; }
-        contractToClaim(false);
+    var thumbs = $('#aiThumbs');
+    if (thumbs) {
+      thumbs.addEventListener('click', function (e) {
+        var del = e.target.closest('[data-ai-del]');
+        if (!del) return;
+        S.ai.images.splice(Number(del.dataset.aiDel), 1);
+        aiRenderThumbs();
+        if (!S.ai.images.length) {
+          aiSetStatus('', '');
+          var card = $('#aiResult');
+          if (card) card.hidden = true;
+          aiFlowStep(1);
+        }
+      });
+    }
+    var toClaim = $('#btnAiToClaim');
+    if (toClaim) toClaim.addEventListener('click', aiFieldsToClaim);
+    var rateInp = $('#aiRate');
+    if (rateInp) {
+      rateInp.addEventListener('input', function () {
+        var digits = String(this.value).replace(/[^0-9]/g, '');
+        if (digits !== this.value) this.value = digits;
+        aiRatePreview();
+      });
+    }
+    var claimCar = $('#claimCarPicker');
+    if (claimCar) {
+      claimCar.addEventListener('change', function () {
+        if (this.value === '__direct') {
+          var plate = prompt('차량번호를 입력하세요 (예: 146하4139)', S.claim.cl_car_no || '');
+          if (!plate) { this.value = S.claim.cl_car_no || ''; return; }
+          var model = prompt('차종을 입력하세요 (예: 그랜저)', S.claim.cl_car_model || '') || '';
+          S.claim.cl_car_model = model;
+          S.claim.cl_car_no = String(plate).replace(/\s+/g, '');
+          writeField(clSheet, 'cl_car_model', model);
+          writeField(clSheet, 'cl_car_no', S.claim.cl_car_no);
+          save(STORE.claim, S.claim);
+          refreshClaimTools();
+          return;
+        }
+        applyClaimVehicle(this.value);
+      });
+    }
+    var claimPh = $('#claimPhone');
+    if (claimPh) {
+      claimPh.addEventListener('input', function () {
+        var f = fmtPhone(this.value);
+        if (f !== this.value) this.value = f;
+        S.claim.cl_phone = this.value;
+        save(STORE.claim, S.claim);
       });
     }
     $('#btnClaimImage').addEventListener('click', function () {
@@ -2533,84 +2945,6 @@
     loadIdx(curIdx);
   }
 
-  function openQuickFill(company) {
-    var sheet = sheetOf(company);
-    if (!sheet) return;
-    var val = function (k) {
-      var el = $('[data-key="' + k + '"]', sheet);
-      return el ? (el.value || '') : '';
-    };
-    var idKey = company === 'hwaseong' ? 'r_rrn' : 'r_bizno';
-    var m = openModal({
-      title: conf(company).short + ' · 빠른 고객정보 입력',
-      className: 'center',
-      bodyHTML:
-        '<div class="field-grid">' +
-          '<div class="field"><label>고객명</label><input id="qf_name" value="' + esc(val('r_name')) + '" placeholder="홍길동" /></div>' +
-          '<div class="field"><label>연락처</label><input id="qf_phone" type="tel" value="' + esc(val('r_phone')) + '" placeholder="010-0000-0000" /></div>' +
-          '<div class="field"><label>' + (company === 'hwaseong' ? '주민번호' : '생년월일 / 사업자번호') + '</label><input id="qf_id" value="' + esc(val(idKey)) + '" placeholder="000000-0" /></div>' +
-          '<div class="field"><label>운전면허번호</label><input id="qf_lic" value="' + esc(val('r_lic')) + '" /></div>' +
-          '<div class="field wide"><label>주소</label><input id="qf_addr" value="' + esc(val('r_addr')) + '" /></div>' +
-          '<div class="field"><label>출발 날짜</label><input id="qf_od" type="date" value="' + esc(val('out_date')) + '" /></div>' +
-          '<div class="field"><label>출발 시간</label><input id="qf_ot" type="time" value="' + esc(val('out_time')) + '" /></div>' +
-          '<div class="field"><label>반납 날짜</label><input id="qf_id2" type="date" value="' + esc(val('in_date')) + '" /></div>' +
-          '<div class="field"><label>반납 시간</label><input id="qf_it" type="time" value="' + esc(val('in_time')) + '" /></div>' +
-          '<div class="field"><label>보험사</label><input id="qf_ins" value="' + esc(val('ins_company')) + '" placeholder="삼성화재 등" /></div>' +
-          '<div class="field"><label>보상담당자</label><input id="qf_staff" value="' + esc(val('ins_staff')) + '" /></div>' +
-        '</div>',
-      footerHTML:
-        '<button type="button" class="btn sm" data-act="cancel">취소</button>' +
-        '<span class="spacer"></span>' +
-        '<button type="button" class="btn" data-act="apply">서식에 채우기</button>' +
-        '<button type="button" class="btn primary" data-act="applySign">✍️ 채우고 서명·전송</button>'
-    });
-    function formatQuickInputs() {
-      var pEl = $('#qf_phone', m.el);
-      var iEl = $('#qf_id', m.el);
-      if (pEl) pEl.value = formatSpecialField({ dataset: { key: 'r_phone' } }, pEl.value);
-      if (iEl && idKey === 'r_rrn') iEl.value = formatSpecialField({ dataset: { key: 'r_rrn' } }, iEl.value);
-    }
-    $('#qf_phone', m.el).addEventListener('input', formatQuickInputs);
-    $('#qf_id', m.el).addEventListener('input', formatQuickInputs);
-
-    function applyQuick() {
-      formatQuickInputs();
-      var map = {
-        r_name: $('#qf_name', m.el).value,
-        r_phone: $('#qf_phone', m.el).value,
-        r_lic: $('#qf_lic', m.el).value,
-        r_addr: $('#qf_addr', m.el).value,
-        out_date: $('#qf_od', m.el).value,
-        out_time: $('#qf_ot', m.el).value,
-        in_date: $('#qf_id2', m.el).value,
-        in_time: $('#qf_it', m.el).value,
-        ins_company: $('#qf_ins', m.el).value,
-        ins_staff: $('#qf_staff', m.el).value
-      };
-      map[idKey] = $('#qf_id', m.el).value;
-      Object.keys(map).forEach(function (k) {
-        var el = $('[data-key="' + k + '"]', sheet);
-        if (!el) return;
-        el.value = map[k];
-        el.dispatchEvent(new Event('input', { bubbles: true }));
-        el.dispatchEvent(new Event('change', { bubbles: true }));
-      });
-    }
-    $('[data-act="cancel"]', m.el).addEventListener('click', m.close);
-    $('[data-act="apply"]', m.el).addEventListener('click', function () {
-      applyQuick();
-      m.close();
-      toast('계약서에 입력 내용을 채웠습니다');
-    });
-    $('[data-act="applySign"]', m.el).addEventListener('click', function () {
-      applyQuick();
-      m.close();
-      openSignaturePad(company, SIG_DEFAULT, function () {
-        doDocAction('share', company);
-      });
-    });
-  }
-
   /* ---------------- 빠른 시간 선택 팝업 ---------------- */
   function openTimePicker(input) {
     var cur = (input.value || '').match(/^(\d{2}):(\d{2})/);
@@ -2705,11 +3039,6 @@
 
   function boot() {
     document.addEventListener('click', function (e) {
-      var qfBtn = e.target.closest('[data-quick-fill]');
-      if (qfBtn) {
-        openQuickFill(qfBtn.dataset.quickFill);
-        return;
-      }
       var dateInp = e.target.closest('input[type="date"]');
       if (dateInp) {
         e.preventDefault();
@@ -2742,12 +3071,19 @@
       var w = ['일', '월', '화', '수', '목', '금', '토'][d.getDay()];
       return d.getFullYear() + '. ' + pad2(d.getMonth() + 1) + '. ' + pad2(d.getDate()) + ' (' + w + ')';
     })();
-    initContract();
+    S.vehRows = load(STORE.vehRows, []) || [];
     initClaim();
     initList();
     initVehicles();
     initTodo();
     initTabsAndActions();
+    loadQuickLocal();
+    renderQuick('lotte');
+    renderQuick('sk');
+    aiRenderThumbs();
+    aiProbe();
+    aiFlowStep(1);
+    syncQuickFromDB(false);
     updateSessionChip();
     handleInvite();
     syncFromDB();
@@ -2760,7 +3096,7 @@
     var parts = h.split('/');
     if (['hwaseong', 'lotte', 'sk', 'vehicles', 'todo'].indexOf(parts[0]) >= 0) {
       setTab(parts[0], false);
-      if (parts[0] === 'hwaseong' && ['contract', 'claim', 'list'].indexOf(parts[1]) >= 0) setSubView(parts[1]);
+      if (parts[0] === 'hwaseong' && ['ai', 'claim', 'list'].indexOf(parts[1]) >= 0) setSubView(parts[1]);
     } else {
       setTab('vehicles', false);
     }
