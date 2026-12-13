@@ -894,3 +894,17 @@ table.tax-book .tb-v { font-size: 9px; }
   .subview { display: none !important; }
   .subview.active { display: block !important; }
 }
+
+/* ---------- 상단바 오른쪽 (직원 · 관리자) ---------- */
+.admin-btn {
+  display: inline-flex; align-items: center; gap: 5px;
+  background: rgba(255, 255, 255, .12); color: #dbe7f4;
+  border: 1px solid rgba(255, 255, 255, .18); border-radius: 999px;
+  padding: 5px 11px; font-size: 12px; font-weight: 700; white-space: nowrap;
+}
+.admin-btn:hover { background: rgba(255, 255, 255, .22); color: #fff; }
+@media screen and (max-width: 520px) {
+  .admin-btn span { display: none; }
+  .admin-btn { padding: 5px 9px; }
+  .session-chip { font-size: 11px; padding: 4px 8px; }
+}
