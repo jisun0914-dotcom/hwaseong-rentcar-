@@ -834,7 +834,7 @@
     if (PADS[k] && host.offsetParent !== null) PADS[k].resize();
     var hint = S.quickDb === false
       ? '서버 연결 전 — 이 기기에 저장됩니다'
-      : (S.quickDb ? '서버 저장 중' : '연결 확인 중');
+      : (S.quickDb ? '서버에 연결됨 ✓' : '연결 확인 중');
     quickSetState(k, hint);
   }
 
