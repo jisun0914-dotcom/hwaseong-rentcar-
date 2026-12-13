@@ -60,5 +60,11 @@ curl -X POST https://api.supabase.com/v1/projects/ppiidimdbncxfkdbivzc/database/
 
 ## 배포
 
-GitHub Pages (`main` 브랜치 루트). `https://jisun0914-dotcom.github.io/hwaseong-rentcar-/`
-(캐시 때문에 `?v=20261214-1` 같은 버전 쿼리를 붙여 안내)
+GitHub Pages 는 **`gh-pages` 브랜치**를 서빙합니다. 소스는 `main` 에서 관리하고, 수정 후 두 브랜치에 모두 올립니다.
+
+```bash
+git push origin HEAD:main
+git push origin HEAD:gh-pages
+```
+
+주소: `https://jisun0914-dotcom.github.io/hwaseong-rentcar-/` — 휴대폰 캐시 때문에 `?v=20261214-6` 같은 버전 쿼리를 붙여 안내합니다.
