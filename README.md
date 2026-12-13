@@ -24,6 +24,7 @@
 | `assets/app.js` | 앱 로직 (AI 인식·청구서·리스트·빠른 계약·차량·할일·이미지/팩스/인쇄) |
 | `supabase/functions/ocr-rentcar-contract/` | 계약서 사진 AI 인식 Edge Function |
 | `supabase/sql/rentcar_quick_contracts.sql` | 롯데·SK 빠른 계약 저장 테이블 정의 |
+| `preview-390.html` | 개발용 — 앱을 390px 폰 폭으로 띄워 보는 미리보기 (앱 동작과 무관) |
 | `vendor/` | html-to-image, html2canvas, SheetJS (오프라인 동작용 자체 호스팅) |
 
 ## 데이터 (Supabase)

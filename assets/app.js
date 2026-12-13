@@ -369,6 +369,12 @@
     var room = AI_MAX_IMAGES - S.ai.images.length;
     if (room <= 0) { toast('사진은 최대 ' + AI_MAX_IMAGES + '장까지 올릴 수 있어요'); return; }
     list = list.slice(0, room);
+    if (!S.ai.images.length) {
+      resetClaimDraft();
+      aiFlowStep(1);
+      var card0 = $('#aiResult');
+      if (card0) card0.hidden = true;
+    }
     aiSetStatus('busy', '사진을 준비하고 있어요…');
     Promise.all(list.map(aiReadFile)).then(function (imgs) {
       imgs.forEach(function (im) { if (im) S.ai.images.push(im); });
@@ -1055,6 +1061,29 @@
     calcClaim();
   }
 
+  /** 청구서를 빈 상태로 되돌립니다. (새 사진 인식 / 새로 작성 공용) */
+  function resetClaimDraft() {
+    S.claim = {
+      cl_invoice_date: todayISO(), cl_pct: '70', cl_item: '렌트카 사용료', cl_rate_label: '소나타'
+    };
+    S.daysEdited = false;
+    S.claimSourceNo = null;
+    $$('[data-key]', clSheet).forEach(function (el) {
+      if (el.type === 'checkbox') el.checked = false;
+      else el.value = '';
+    });
+    writeField(clSheet, 'cl_invoice_date', S.claim.cl_invoice_date);
+    writeField(clSheet, 'cl_pct', '70');
+    writeField(clSheet, 'cl_item', '렌트카 사용료');
+    writeField(clSheet, 'cl_rate_label', '소나타');
+    S.claim.cl_phone = '';
+    var ph = $('#claimPhone');
+    if (ph) ph.value = '';
+    save(STORE.claim, S.claim);
+    calcClaim();
+    refreshClaimTools();
+  }
+
   function initClaim() {
     S.claim = load(STORE.claim, {});
     bindScope(clSheet, S.claim, STORE.claim, onClaimChange);
@@ -1073,22 +1102,7 @@
 
     $('#btnClaimReset').addEventListener('click', function () {
       if (!confirm('보험청구서 입력값을 모두 지우고 새로 작성할까요?')) return;
-      S.claim = { cl_invoice_date: todayISO(), cl_pct: '70', cl_item: '렌트카 사용료' };
-      S.daysEdited = false;
-      $$('[data-key]', clSheet).forEach(function (el) {
-        if (el.type === 'checkbox') el.checked = false;
-        else el.value = '';
-      });
-      writeField(clSheet, 'cl_invoice_date', S.claim.cl_invoice_date);
-      writeField(clSheet, 'cl_pct', '70');
-      writeField(clSheet, 'cl_item', '렌트카 사용료');
-      var phEl = $('#claimPhone');
-      if (phEl) phEl.value = '';
-      S.claim.cl_phone = '';
-      save(STORE.claim, S.claim);
-      S.claimSourceNo = null;
-      calcClaim();
-      refreshClaimTools();
+      resetClaimDraft();
       toast('보험청구서를 새로 작성합니다');
     });
   }

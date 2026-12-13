@@ -155,6 +155,7 @@
 }
 .q-item:active { background: #f7fafd; }
 .q-item .qi-main { flex: 1 1 auto; min-width: 0; }
+.q-item .qi-name, .q-item .qi-when { display: block; }
 .q-item .qi-name { font-size: 13.5px; font-weight: 700; color: #0f172a; }
 .q-item .qi-name .qi-plate { font-weight: 600; color: var(--slate); font-size: 12px; margin-left: 5px; }
 .q-item .qi-when { font-size: 11.5px; color: var(--slate-2); margin-top: 2px; }
