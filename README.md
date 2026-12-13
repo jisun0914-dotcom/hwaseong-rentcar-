@@ -24,6 +24,9 @@
 | `assets/app.js` | 앱 로직 (AI 인식·청구서·리스트·빠른 계약·차량·할일·이미지/팩스/인쇄) |
 | `supabase/functions/ocr-rentcar-contract/` | 계약서 사진 AI 인식 Edge Function |
 | `supabase/sql/rentcar_quick_contracts.sql` | 롯데·SK 빠른 계약 저장 테이블 정의 |
+| `sw.js` | Service Worker — 네트워크 우선, 끊겼을 때만 캐시로 대신 응답 (앱 설치 요건) |
+| `assets/install.js` | 바탕화면 설치(PWA) — Service Worker 등록 · 📲 앱 설치 버튼 · 설치 안내 창 |
+| `assets/icon-maskable-192.png` / `-512.png` | 안드로이드가 동그라미·네모로 잘라 쓸 때용 아이콘 (안전 영역 안에 배치) |
 | `preview-390.html` | 개발용 — 앱을 390px 폰 폭으로 띄워 보는 미리보기 (앱 동작과 무관) |
 | `vendor/` | html-to-image, html2canvas, SheetJS (오프라인 동작용 자체 호스팅) |
 
@@ -67,4 +70,14 @@ git push origin HEAD:main
 git push origin HEAD:gh-pages
 ```
 
-주소: `https://jisun0914-dotcom.github.io/hwaseong-rentcar-/` — 휴대폰 캐시 때문에 `?v=20261214-7` 같은 버전 쿼리를 붙여 안내합니다.
+주소: `https://jisun0914-dotcom.github.io/hwaseong-rentcar-/` — 휴대폰 캐시 때문에 `?v=20261214-8` 같은 버전 쿼리를 붙여 안내합니다.
+
+## 바탕화면에 앱으로 설치 (PWA)
+
+상단 오른쪽 **📲 앱 설치** 버튼을 누르면 됩니다. 이미 앱으로 열려 있으면(standalone) 버튼은 자동으로 숨습니다.
+
+- 크롬 · 삼성인터넷: 설치 창이 바로 뜨고 **설치**를 누르면 끝
+- 카톡 · 피클 등 인앱 브라우저: 오른쪽 위 ⋮ → **크롬으로 열기** → 다시 📲 앱 설치
+- 아이폰 사파리: 아래 **공유** → **홈 화면에 추가**
+
+`sw.js` 는 네트워크 우선(network-first)이라, 앱을 고쳐 배포하면 다음 번 열 때 바로 반영됩니다. 캐시는 인터넷이 끊겼을 때만 쓰입니다. Supabase 등 외부 주소 요청은 캐시하지 않습니다.
