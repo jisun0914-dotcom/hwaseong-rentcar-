@@ -3,7 +3,7 @@
    ============================================================ */
 
 /* hidden 속성이 flex/grid 규칙에 덮이지 않도록 */
-[hidden] { display: none !important; }
+.scan-thumbs[hidden], .scan-empty[hidden], .ai-result[hidden], .ar-note[hidden], .ar-missing[hidden] { display: none !important; }
 
 /* ---------- 진행 단계 칩 (사진 → 인식 → 청구서 → 저장) ---------- */
 .flow-chips {
