@@ -1,0 +1,15 @@
+{
+  "appId": "kr.hwaseong.rentcar",
+  "appName": "화성렌트카",
+  "webDir": "www",
+  "server": {
+    "url": "https://jisun0914-dotcom.github.io/hwaseong-rentcar-/",
+    "errorPath": "offline.html",
+    "androidScheme": "https"
+  },
+  "android": {
+    "backgroundColor": "#0F2438",
+    "allowMixedContent": false,
+    "webContentsDebuggingEnabled": true
+  }
+}

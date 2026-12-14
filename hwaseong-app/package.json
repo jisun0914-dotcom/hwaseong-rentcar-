@@ -1,0 +1,17 @@
+{
+  "name": "hwaseong-rentcar-app",
+  "version": "1.0.0",
+  "private": true,
+  "description": "화성렌트카 통합업무 안드로이드 앱 (라이브 웹을 그대로 불러오는 Capacitor 껍데기)",
+  "scripts": {
+    "cap:sync": "cap sync android",
+    "android:apk": "cd android && ./gradlew assembleRelease"
+  },
+  "dependencies": {
+    "@capacitor/android": "9.2.0",
+    "@capacitor/core": "9.2.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "9.2.0"
+  }
+}

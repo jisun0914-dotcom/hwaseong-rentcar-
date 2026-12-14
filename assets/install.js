@@ -29,6 +29,9 @@
   var isIOS = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   var isInApp = /KAKAOTALK|NAVER|Instagram|FBAN|FBAV|FB_IAB|Line\/|Daum|everytimeApp|Pickle|pickle|inapp/i.test(ua);
 
+  /* 화성렌트카 안드로이드 앱(Capacitor) 안에서 열렸는지 — 앱 안에서는 설치 버튼이 필요 없습니다. */
+  var isNativeApp = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+
   function isStandalone() {
     if (navigator.standalone === true) return true;
     if (!window.matchMedia) return false;
@@ -51,12 +54,12 @@
     flash._t = setTimeout(function () { t.classList.remove('show'); }, 3000);
   }
 
-  if (isStandalone()) hideBtn(); else showBtn();
+  if (isNativeApp || isStandalone()) hideBtn(); else showBtn();
 
   window.addEventListener('beforeinstallprompt', function (e) {
     e.preventDefault();
     deferred = e;
-    showBtn();
+    if (!isNativeApp) showBtn();
   });
 
   window.addEventListener('appinstalled', function () {

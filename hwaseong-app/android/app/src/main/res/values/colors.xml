@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 화성렌트카 브랜드 컬러 (남색 · 파랑) — 웹 상단바와 같은 색 -->
+    <color name="colorPrimary">#0F2438</color>
+    <color name="colorPrimaryDark">#0B1A29</color>
+    <color name="colorAccent">#2F6FED</color>
+    <color name="hwaseongNavy">#0F2438</color>
+</resources>
