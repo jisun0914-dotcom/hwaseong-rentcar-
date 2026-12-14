@@ -91,6 +91,8 @@ apksigner verify --print-certs app-release.apk   # Verifies
 aapt dump badging app-release.apk | head -3      # package: kr.hwaseong.rentcar
 ```
 
+PC 없이 GitHub 에서 뽑고 싶으면 `WORKFLOW_TO_PASTE.yml` 을 참고하세요(서명 시크릿 4개 필요).
+
 > 서명 키(`hwaseong-release.jks`)와 `keystore.properties` 는 저장소에 올리지 않습니다.
 > **키를 잃으면 같은 앱으로 업데이트할 수 없고, 기존 설치본을 지우고 다시 깔아야 합니다.**
 > 백업 위치: 워크스페이스 `hwaseong-release-keys/` (KEYSTORE_INFO.txt 에 비밀번호)
