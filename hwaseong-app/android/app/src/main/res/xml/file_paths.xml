@@ -1,5 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- FileProvider 가 넘겨 줄 수 있는 위치
+     · external-path / external-files-path : 카메라로 찍은 계약서 사진
+       (Capacitor 가 getExternalFilesDir(Pictures) 에 임시 저장합니다 — 이 경로가 없으면
+        촬영 인텐트가 실패해 앨범 선택으로만 떨어집니다)
+     · cache-path : 공유창·사진첩 저장용으로 우리가 만든 파일 -->
 <paths xmlns:android="http://schemas.android.com/apk/res/android">
+    <external-path name="my_images" path="." />
+    <external-files-path name="my_files" path="." />
     <cache-path name="shared" path="shared/" />
     <cache-path name="cache_all" path="." />
     <files-path name="files_all" path="." />
